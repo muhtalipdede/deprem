@@ -184,3 +184,19 @@ def _tile_xy_vec(lon, lat, z):
 def write_json(obj, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, separators=(",", ":")))
+
+
+GEONAMES_CITIES = "https://raw.githubusercontent.com/lutangar/cities.json/master/cities.json"
+
+
+def build_gazetteer(client: CachedClient | None = None, box=(34.5, 43.5, 24.0, 46.5)) -> dict:
+    """Towns with population >= 1000 (GeoNames cities1000, CC BY 4.0, via lutangar/cities.json) in the box.
+    Used to name forecast regions; finer than the Natural Earth places used for map labels."""
+    client = client or CachedClient()
+    _, body = client.get(GEONAMES_CITIES)
+    out = []
+    for c in json.loads(body):
+        lon, lat = float(c["lng"]), float(c["lat"])
+        if box[0] <= lat <= box[1] and box[2] <= lon <= box[3]:
+            out.append({"name": c["name"], "lon": round(lon, 4), "lat": round(lat, 4), "cc": c["country"]})
+    return {"attribution": "GeoNames (geonames.org), CC BY 4.0, cities1000 via github.com/lutangar/cities.json", "places": out}

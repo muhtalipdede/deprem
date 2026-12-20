@@ -88,6 +88,6 @@ export function gapLabelItems(gaps: any): LabelItem[] {
     .sort((a: any, b: any) => (Number(b.rupture_method.startsWith("story")) - Number(a.rupture_method.startsWith("story"))) || b.mw - a.mw);
   const kept: any[] = [];
   for (const e of cand) if (kept.every((k) => Math.hypot(k.x - e.x, k.y - e.y) > 55)) kept.push(e);
-  return kept.map((e: any) => ({ id: `gap-${e.usgs_id}`, x: e.x, y: e.y, z: 2, cls: "gap",
+  return kept.map((e: any) => ({ id: `gap-${e.usgs_id}`, x: e.x, y: e.y, z: 2, cls: "gap", declutter: true, short: `${e.year}`,
     text: `${e.year} M${e.mw.toFixed(1)}${e.rupture_method.startsWith("story") ? " · model" : ""}` }));
 }

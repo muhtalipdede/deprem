@@ -55,7 +55,7 @@ export default function ForecastLayer() {
 export function forecastLabelItems(data: any, show: boolean, model: string, lang: "tr" | "en"): LabelItem[] {
   if (!show || !data || model !== "best") return [];
   return data.regions.filter((r: any) => !r.reference).map((r: any, i: number) => ({
-    id: `fc-${i}`, x: r.x, y: r.y + r.radius_km * 0.55, z: 3, cls: "story",
-    text: `${r.near} · M6+ ${pct(r.m6.p, lang)}`,
+    id: `fc-${i}`, x: r.x, y: r.y, z: 3, cls: "story", declutter: true,
+    text: `${i + 1}. ${r.near} · M6+ ${pct(r.m6.p, lang)}`, short: `${i + 1} · ${pct(r.m6.p, lang)}`,
   }));
 }

@@ -9,7 +9,11 @@ import { useAtlas } from "@/lib/store";
 import { useExtent } from "./Guides";
 import { terrainHeightKm } from "./Terrain";
 
-export interface LabelItem { id: string; x: number; y: number; z: number; text: string; cls?: string; dx?: number; dy?: number; uMin?: number }
+export interface LabelItem {
+  id: string; x: number; y: number; z: number; text: string; cls?: string; dx?: number; dy?: number; uMin?: number;
+  /** collision-managed overlay label: earlier items win; on overlap fall back to `short`, then hide */
+  declutter?: boolean; short?: string;
+}
 
 const nodes = new Map<string, HTMLDivElement>();
 
@@ -55,7 +59,15 @@ export function LabelProjector({ items }: { items: LabelItem[] }) {
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const su = useStory.getState().u;
-    for (const it of items) {
+    const placed: [number, number, number, number][] = [];
+    const hits = (b: [number, number, number, number]) => placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1]);
+    const box = (cx: number, cy: number, text: string): [number, number, number, number] => {
+      const w = text.length * 7.2 + 16, h = 20;
+      return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+    };
+    // overlay (declutter) labels first; ordinary place names then yield to them
+    const ordered = items.some((i) => i.declutter) ? [...items.filter((i) => i.declutter), ...items.filter((i) => !i.declutter)] : items;
+    for (const it of ordered) {
       const el = nodes.get(it.id);
       if (!el) continue;
       if (it.uMin != null && su < it.uMin) { el.style.display = "none"; continue; }
@@ -63,6 +75,15 @@ export function LabelProjector({ items }: { items: LabelItem[] }) {
       if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = "none"; continue; }
       el.style.display = "";
       const sx = (v.x * 0.5 + 0.5) * size.width + (it.dx ?? 0), sy = (-v.y * 0.5 + 0.5) * size.height + (it.dy ?? 0);
+      if (it.declutter) {
+        let text = it.text, b = box(sx, sy, text);
+        if (hits(b) && it.short) { text = it.short; b = box(sx, sy, text); }
+        if (hits(b)) { el.style.display = "none"; continue; }
+        placed.push(b);
+        if (el.textContent !== text) el.textContent = text;
+      } else if (placed.length && it.cls?.includes("place") && hits(box(sx, sy, it.text))) {
+        el.style.display = "none"; continue;
+      }
       el.style.transform = `translate(-50%, -50%) translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
     }
   });

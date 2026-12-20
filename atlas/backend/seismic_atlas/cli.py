@@ -292,7 +292,11 @@ def cmd_build_forecast(a):
     out = Path(a.out)
     assets = data_dir() / "assets"
     faults = json.loads((assets / "faults.json").read_text())["faults"]
-    places = json.loads((assets / "places.json").read_text())["places"]
+    gz = assets / "gazetteer.json"
+    if not gz.exists():
+        from .geo.assets import build_gazetteer, write_json
+        write_json(build_gazetteer(), gz)
+    places = json.loads(gz.read_text())["places"]
     seq_dir = out / "sequences"
     stories = []
     for m in json.loads((seq_dir / "index.json").read_text())["sequences"]:

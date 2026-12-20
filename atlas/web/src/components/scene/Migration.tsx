@@ -33,6 +33,8 @@ export default function NafMigration() {
 export function migrationLabelItems(data: any, show: boolean): LabelItem[] {
   if (!show || !data) return [];
   const ev = data.patterns.find((p: any) => p.id === "naf_migration")?.events ?? [];
-  return ev.map((e: any, i: number) => ({ id: `mig-${i}`, x: e.x, y: e.y, z: 6, cls: "story", dy: [-16, 16, -36, 36][i % 4],
-    text: `${i + 1} · ${e.year} M${e.mw.toFixed(1)}` }));
+  // larger events claim label space first; the rest fall back to their sequence number
+  const items = ev.map((e: any, i: number) => ({ id: `mig-${i}`, x: e.x, y: e.y, z: 6, cls: "story", dy: i % 2 ? 18 : -18,
+    text: `${i + 1} · ${e.year} M${e.mw.toFixed(1)}`, short: `${i + 1}`, declutter: true, mw: e.mw }));
+  return items.sort((a: any, b: any) => b.mw - a.mw);
 }

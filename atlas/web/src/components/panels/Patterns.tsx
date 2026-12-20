@@ -89,8 +89,14 @@ function Bath({ values, refV, mean }: { values: number[]; refV: number; mean: nu
   );
 }
 
+const SEQ_NAME: Record<string, string> = {
+  "izmit-1999": "İzmit 1999", "duzce-1999": "Düzce 1999", "van-2011": "Van 2011", "elazig-2020": "Elazığ 2020",
+  "izmir-2020": "İzmir (Sisam) 2020", "kahramanmaras-2023": "Kahramanmaraş 2023", "silivri-2025": "Silivri 2025",
+  "sindirgi-2025": "Sındırgı 2025",
+};
+
 function OmoriDots({ items }: { items: [string, number][] }) {
-  const a = 0.5, b = 1.7, L0 = 92;
+  const a = 0.5, b = 1.7, L0 = 112;
   const sx = (v: number, a: number, b: number) => L0 + ((v - a) / (b - a)) * (W - L0 - P.r);
   return (
     <Axis>
@@ -99,8 +105,8 @@ function OmoriDots({ items }: { items: [string, number][] }) {
         const y = P.t + 4 + i * ((H - P.t - P.b - 6) / Math.max(items.length - 1, 1));
         return (
           <g key={id}>
-            <text x={0} y={y + 3} className="fill-[#b9c3d6] text-[8px]">{id.replace(/-\d+$/, "")}</text>
-            <circle cx={sx(p, a, b)} cy={y} r={3.5} fill={OBS}><title>{`${id}: p = ${p}`}</title></circle>
+            <text x={0} y={y + 3} className="fill-[#b9c3d6] text-[8px]">{SEQ_NAME[id] ?? id}</text>
+            <circle cx={sx(p, a, b)} cy={y} r={3.5} fill={OBS}><title>{`${SEQ_NAME[id] ?? id}: p = ${p}`}</title></circle>
           </g>
         );
       })}

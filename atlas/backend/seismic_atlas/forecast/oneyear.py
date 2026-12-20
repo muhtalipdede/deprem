@@ -269,9 +269,15 @@ def forecast(d, faults, usgs, stories, best: str, start="2027-01-01", end="2028-
     # same probabilities under the fault-based spatial model (slip rate x width, x slip deficit):
     # it loses to smoothed seismicity for M>=5 in the test, but large ruptures follow major faults
     fd = fault_density(g, faults, _deficit_at(faults, usgs, stories, s))
-    ref = [("Marmara (İstanbul açıkları)", 28.5, 40.8), ("Kahramanmaraş", 36.9, 37.6), ("İzmir", 27.0, 38.5), ("Bingöl–Karlıova", 40.8, 39.3)]
-    for r in regions + [{"near": n, "x": float(to_xy(np.array([lo]), np.array([la]))[0][0]), "y": float(to_xy(np.array([lo]), np.array([la]))[1][0]),
-                         "lon": lo, "lat": la, "reference": True} for n, lo, la in ref]:
+    ref = [("Marmara (İstanbul açıkları)", 28.5, 40.8), ("Kahramanmaraş (Pazarcık–Göksun)", 36.9, 37.6),
+           ("Hatay (Antakya)", 36.2, 36.2), ("Bingöl–Karlıova", 40.8, 39.3)]
+    refs = []
+    for n, lo, la in ref:
+        rx, ry = (float(v[0]) for v in to_xy(np.array([lo]), np.array([la])))
+        # a comparison circle that overlaps a top-10 circle would show a different number for "the same place"
+        if all(np.hypot(rx - r["x"], ry - r["y"]) > 1.2 * r["radius_km"] for r in regions):
+            refs.append({"near": n, "x": rx, "y": ry, "lon": lo, "lat": la, "radius_km": 75.0, "reference": True})
+    for r in regions + refs:
         m = ((g.X - r["x"]) ** 2 + (g.Y - r["y"]) ** 2 <= 75.0 ** 2) & g.mask
         r["fault_model"] = {mt: round(float(1 - np.exp(-out[mt]["r_bg"] * fd[m].sum())), 4) for mt in ("6.0", "7.0")}
         if r.get("reference"):
@@ -280,6 +286,67 @@ def forecast(d, faults, usgs, stories, best: str, start="2027-01-01", end="2028-
             regions.append(r)
     out["fault_density"] = fd
     return g, out, regions
+
+
+COUNTRY_TR = {"TR": None, "GR": "Yunanistan", "CY": "Kıbrıs", "SY": "Suriye", "IQ": "Irak", "IR": "İran",
+              "AM": "Ermenistan", "GE": "Gürcistan", "AZ": "Azerbaycan", "BG": "Bulgaristan"}
+DIRS = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"]
+IL = ("Adana Adıyaman Afyonkarahisar Ağrı Aksaray Amasya Ankara Antalya Ardahan Artvin Aydın Balıkesir Bartın Batman "
+      "Bayburt Bilecik Bingöl Bitlis Bolu Burdur Bursa Çanakkale Çankırı Çorum Denizli Diyarbakır Düzce Edirne Elazığ "
+      "Erzincan Erzurum Eskişehir Gaziantep Giresun Gümüşhane Hakkâri Hatay Iğdır Isparta İstanbul İzmir Kahramanmaraş "
+      "Karabük Karaman Kars Kastamonu Kayseri Kilis Kırıkkale Kırklareli Kırşehir Kocaeli Konya Kütahya Malatya Manisa "
+      "Mardin Mersin Muğla Muş Nevşehir Niğde Ordu Osmaniye Rize Sakarya Samsun Şanlıurfa Siirt Sinop Şırnak Sivas "
+      "Tekirdağ Tokat Trabzon Tunceli Uşak Van Yalova Yozgat Zonguldak").split()
+# GeoNames spells some province centres by the town name
+IL_ALIASES = {"Kocaeli": "İzmit", "Sakarya": "Adapazarı", "Hatay": "Antakya", "Mersin": "Mersin", "Hakkâri": "Hakkari",
+              "Afyonkarahisar": "Afyonkarahisar", "Şanlıurfa": "Şanlıurfa", "Tunceli": "Tunceli", "İstanbul": "İstanbul"}
+
+
+def il_centres(places):
+    """Province centres located in the gazetteer by name. Villages can share a province's name (there is a
+    'Düzce' in İzmir), so among same-named towns the one with the most gazetteer towns within ~15 km wins."""
+    tr = [p for p in places if p.get("cc") == "TR"]
+    by: dict[str, list] = {}
+    for p in tr:
+        by.setdefault(p["name"], []).append(p)
+    lon = np.array([p["lon"] for p in tr]); lat = np.array([p["lat"] for p in tr])
+
+    def crowd(p):
+        return int((((lon - p["lon"]) * 0.78) ** 2 + (lat - p["lat"]) ** 2 < 0.135 ** 2).sum())
+    out = []
+    for il in IL:
+        for n in (IL_ALIASES.get(il, il), il, il.replace("İ", "I"), il.replace("â", "a")):
+            if n in by:
+                c = max(by[n], key=crowd)
+                out.append({"il": il, "lon": c["lon"], "lat": c["lat"]})
+                break
+    return out
+
+
+_IL_CACHE: dict = {}
+
+
+def place_name(places, lon, lat):
+    """Nearest gazetteer town; '~N km <dir>' (direction of the point from the town) when farther than 12 km."""
+    if not places:
+        return None
+    c = np.cos(np.radians(lat))
+    best = min(places, key=lambda p: ((p["lon"] - lon) * c) ** 2 + (p["lat"] - lat) ** 2)
+    dx, dy = (lon - best["lon"]) * c * 111.2, (lat - best["lat"]) * 111.2
+    d = float(np.hypot(dx, dy))
+    name = best["name"]
+    if d > 12:
+        az = (np.degrees(np.arctan2(dx, dy)) + 360) % 360
+        name = f"{name} ~{round(d / 5) * 5:.0f} km {DIRS[int((az + 22.5) // 45) % 8]}"
+    country = COUNTRY_TR.get(best.get("cc", "TR"))
+    if country:
+        return f"{name} ({country})"
+    ils = _IL_CACHE.setdefault(id(places), il_centres(places))
+    if ils:  # nearest province centre: a readable anchor, not an administrative assignment
+        il = min(ils, key=lambda p: ((p["lon"] - lon) * c) ** 2 + (p["lat"] - lat) ** 2)["il"]
+        if il != best["name"]:
+            name = f"{name} · {il}"
+    return name
 
 
 def top_regions(g: Grid, out, places, radius_km=75.0, k=10, min_sep=150.0):
@@ -310,12 +377,8 @@ def top_regions(g: Grid, out, places, radius_km=75.0, k=10, min_sep=150.0):
             m = ((g.X - x) ** 2 + (g.Y - y) ** 2 <= radius_km ** 2) & g.mask
             L, Llo, Lhi = o["lam"][m].sum(), o["lo"][m].sum(), o["hi"][m].sum()
             rr[mt] = {"p": round(float(1 - np.exp(-L)), 4), "p_90": [round(float(1 - np.exp(-Llo)), 4), round(float(1 - np.exp(-Lhi)), 4)]}
-        name = None
-        if places:
-            dd = [(np.hypot(p["x"] - x, p["y"] - y), p["name"]) for p in places]
-            dd.sort()
-            name = dd[0][1]
         lon, lat = to_lonlat(np.array([x]), np.array([y]))
+        name = place_name(places, float(lon[0]), float(lat[0]))
         res.append({"x": round(float(x), 1), "y": round(float(y), 1), "lon": round(float(lon[0]), 2), "lat": round(float(lat[0]), 2),
                     "near": name, "radius_km": radius_km, "m6": rr["6.0"], "m7": rr["7.0"]})
     return res
