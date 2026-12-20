@@ -1,0 +1,28 @@
+{
+  "name": "turkiye-seismic-atlas-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android/iOS wrapper (Capacitor) around the static export of atlas/web.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build:web": "cd ../web && STATIC_EXPORT=1 npx next build",
+    "sync": "cap sync",
+    "build": "npm run build:web && cap sync",
+    "assets": "capacitor-assets generate --android --ios --assetPath assets --iconBackgroundColor '#05080f' --iconBackgroundColorDark '#05080f' --splashBackgroundColor '#05080f' --splashBackgroundColorDark '#05080f'",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "apk": "npm run build && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "typescript": "~5.9.3"
+  }
+}
