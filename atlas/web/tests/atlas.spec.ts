@@ -182,3 +182,22 @@ test("patterns panel shows tested patterns with verdicts and the NAF migration o
   await expect(page.getByTestId("naf-chip")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("2027 forecast panel shows tested probabilities and the map layer", async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByTestId("forecast-open").click();
+  await expect(page.getByTestId("forecast-totals")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("forecast-totals")).toContainText("M≥7");
+  const d = await page.evaluate(async () => (await fetch("/data/forecast.json")).json());
+  expect(d.test.years[0]).toBe(2014);            // pseudo-prospective test is part of the build
+  const p6 = d.totals["6.0"].p_region;
+  expect(p6).toBeGreaterThan(0.2); expect(p6).toBeLessThan(0.9);
+  expect(d.totals["7.0"].p_region).toBeLessThan(p6);
+  await page.getByTestId("forecast-show").click();
+  await expect(page.getByTestId("forecast-chip")).toBeVisible();
+  expect(await page.evaluate(() => !!(window as any).__atlasGL.scene.getObjectByName("forecast"))).toBe(true);
+  await page.getByTestId("forecast-toggle").click();
+  await page.getByTestId("forecast-chip-close").click();
+  await expect(page.getByTestId("forecast-chip")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

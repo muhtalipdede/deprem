@@ -39,7 +39,7 @@ seismic-atlas focal-mechanisms --min-mag 4.5      # optional: USGS moment-tensor
 # Geographic assets: Natural Earth outline, places, GEM faults, terrain tiles
 seismic-atlas build-assets
 
-pytest                       # 42 tests, including synthetic-geometry validation
+pytest                       # 45 tests, including synthetic-geometry validation
 seismic-atlas serve --port 8000
 ```
 
@@ -142,6 +142,21 @@ that produced it.
   * does not hold: pre-mainshock quiescence. Classic GK declustering removes the months before a mainshock and
     produces a false quiescence, so only aftershocks are removed here;
   * does not hold: b-value drop (n = 7).
+* **One-year probabilities for 2027** (`seismic-atlas build-forecast --out web/public/data`). Candidate models
+  on a 10 km grid:
+  * smoothed declustered seismicity;
+  * GEM fault moment-rate proxy;
+  * hybrids of the two;
+  * the above plus Reasenberg–Jones aftershock terms;
+  * the above plus slip-deficit weights.
+
+  Every candidate is tested pseudo-prospectively. For each year from 2014 to 2026 it uses only earlier data
+  and is scored with the Poisson log-likelihood of that year's M≥5 events (declustered information gain vs
+  uniform). Smoothed seismicity won (0.54 per event). Faults, generic ETAS and slip deficit did not add skill
+  and are not used on the map; the fault + deficit model is shown only as an alternative. Totals for M≥6 and
+  M≥7 come from declustered USGS 1900+ rates with a Gamma 90 % interval and kernel/mix alternatives. Results:
+  P(≥1 M≥6) ≈ 53 % and P(≥1 M≥7) ≈ 15 % in 35.8–42.2°N, 26–45°E. Regional (75 km) values are a few percent.
+  These are probabilities, not predictions.
 
 ## Scientific methodology
 

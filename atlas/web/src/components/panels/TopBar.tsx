@@ -1,5 +1,6 @@
 "use client";
 import { usePatterns } from "@/lib/patterns";
+import { useForecast } from "@/lib/forecast";
 import { useT } from "@/lib/i18n";
 import { useAtlas, type ViewName } from "@/lib/store";
 import { useStory } from "@/lib/story";
@@ -35,6 +36,9 @@ export default function TopBar() {
         <button type="button" onClick={() => usePatterns.getState().set({ open: true })} data-testid="patterns-open"
           className="rounded-md border border-amber/50 bg-panel px-2.5 py-1 text-[11.5px] text-amber hover:bg-amber/10">
           ◎ {s.lang === "tr" ? "Desenler" : "Patterns"}</button>
+        <button type="button" onClick={() => useForecast.getState().set({ open: true })} data-testid="forecast-open" title={s.lang === "tr" ? "2027 için 1 yıllık deprem olasılıkları" : "One-year earthquake probabilities for 2027"}
+          className="rounded-md border border-[#ff8a5c]/60 bg-panel px-2.5 py-1 text-[11.5px] text-[#ffb08f] hover:bg-[#ff8a5c]/10">
+          ◔ {s.lang === "tr" ? "2027 Olasılık" : "2027 Odds"}</button>
         <select aria-label="fly" data-testid="fly-select" value="" onChange={(e) => e.target.value && startFly(e.target.value)}
           className="rounded-md border border-[#4fd8ff]/50 bg-panel px-1.5 py-1 text-[11.5px] text-[#9fe8ff]">
           <option value="">{s.lang === "tr" ? "⟿ Fay içinde uç" : "⟿ Fly a fault"}</option>

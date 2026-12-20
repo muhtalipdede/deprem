@@ -280,6 +280,32 @@ def cmd_build_patterns(a):
     print("patterns:", ", ".join(f"{p['id']}={p['verdict']}" for p in res["patterns"]))
 
 
+def cmd_build_forecast(a):
+    """One-year probabilistic forecast with pseudo-prospective tests."""
+    import pandas as pd
+    from .catalog.http import CachedClient
+    from .catalog.store import load_catalog
+    from .config import data_dir
+    from .forecast.oneyear import build_forecast
+    from .forecast.seismic_gaps import fetch_usgs
+
+    out = Path(a.out)
+    assets = data_dir() / "assets"
+    faults = json.loads((assets / "faults.json").read_text())["faults"]
+    places = json.loads((assets / "places.json").read_text())["places"]
+    seq_dir = out / "sequences"
+    stories = []
+    for m in json.loads((seq_dir / "index.json").read_text())["sequences"]:
+        f = seq_dir / f"{m['id']}.stress.json"
+        if f.exists():
+            stories.append({"id": m["id"], "time": pd.Timestamp(m["mainshock"]["time"]), "x": m["mainshock"]["x_km"],
+                            "y": m["mainshock"]["y_km"], "patches": json.loads(f.read_text())["patches"]})
+    usgs = fetch_usgs(CachedClient(), end=a.catalog_end)
+    res = build_forecast(load_catalog(), usgs, faults, places, stories, a.start, a.end)
+    (out / "forecast.json").write_text(_dumps(res, separators=(",", ":")))
+    print(f"forecast {a.start}..{a.end}: best={res['best_model']}, P(M>=6 in region)={res['totals']['6.0']['p_region']:.2f}")
+
+
 def cmd_serve(a):
     import uvicorn
     uvicorn.run("seismic_atlas.api.app:app", host=a.host, port=a.port, reload=False)
@@ -311,6 +337,12 @@ def main(argv=None):
     s.add_argument("--out", required=True)
     s.add_argument("--end", default="2026-12-20")
     s.set_defaults(fn=cmd_build_patterns)
+    s = sub.add_parser("build-forecast", help="1-year probabilistic forecast + pseudo-prospective tests")
+    s.add_argument("--out", required=True)
+    s.add_argument("--start", default="2027-01-01")
+    s.add_argument("--end", default="2028-01-01")
+    s.add_argument("--catalog-end", default="2026-12-20")
+    s.set_defaults(fn=cmd_build_forecast)
     s = sub.add_parser("focal-mechanisms", help="attach USGS moment-tensor nodal planes")
     s.add_argument("--start", default="2000-01-01")
     s.add_argument("--min-mag", type=float, default=4.5)

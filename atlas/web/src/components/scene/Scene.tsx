@@ -17,6 +17,8 @@ import Plates, { plateLabelItems } from "./Plates";
 import Gaps, { gapLabelItems } from "./Gaps";
 import NafMigration, { migrationLabelItems } from "./Migration";
 import { usePatterns } from "@/lib/patterns";
+import ForecastLayer, { forecastLabelItems } from "./Forecast";
+import { useForecast } from "@/lib/forecast";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
@@ -42,13 +44,15 @@ export default function Scene() {
   const storyIntro = useStory((s) => s.intro);
   const showGaps = layers.gaps && !story && !fly;
   const showNafRaw = usePatterns((s) => s.showNaf);
-  const showPlates = layers.plates && !fly && !showGaps && !(showNafRaw && !story) && (!story || storyIntro);
+  const fc = useForecast();
+  const showPlates = layers.plates && !fly && !showGaps && !(showNafRaw && !story) && !(fc.show && !story) && (!story || storyIntro);
   const gapsData = useAtlas((s) => s.assets.gaps);
   const showNaf = showNafRaw && !story && !fly;
   const patternsData = usePatterns((s) => s.data);
-  const labels = useMemo(() => [...migrationLabelItems(patternsData, showNaf), ...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
+  const showFc = fc.show && !story && !fly;
+  const labels = useMemo(() => [...forecastLabelItems(fc.data, showFc, fc.model, lang), ...migrationLabelItems(patternsData, showNaf), ...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
     ...(showGaps ? gapLabelItems(gapsData) : [])],
-    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData, showNaf, patternsData]);
+    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData, showNaf, patternsData, fc.data, fc.model, showFc]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -75,6 +79,7 @@ export default function Scene() {
           {showPlates && <Plates />}
           {showGaps && <Gaps />}
           {showNaf && <NafMigration />}
+          {showFc && <ForecastLayer />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
           {!story && !fly && !showGaps && layers.volumes && <Volumes />}
