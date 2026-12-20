@@ -300,8 +300,10 @@ export function StoryIntro() {
       )}
       {st?.caveat && <p className="mt-2 text-[11px] text-muted">{st.caveat[lang]}</p>}
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className="text-[10.5px] text-muted">{L(lang, "Mor çizgiler: levha sınırları (Bird 2003). Yanıp sönen: bu depremle ilgili levha sınırı.",
-          "Purple lines: plate boundaries (Bird 2003). Pulsing: the plate boundary relevant to this earthquake.")}</span>
+        <span className="text-[10.5px] text-muted">{st?.pair
+          ? L(lang, "Mor çizgiler: levha sınırları (Bird 2003). Yanıp sönen: bu depremle ilgili levha sınırı.",
+            "Purple lines: plate boundaries (Bird 2003). Pulsing: the plate boundary relevant to this earthquake.")
+          : L(lang, "Mor çizgiler: levha sınırları (Bird 2003).", "Purple lines: plate boundaries (Bird 2003).")}</span>
         <button type="button" onClick={() => startStory()} disabled={loading} data-testid="story-start"
           className="shrink-0 rounded-full bg-amber px-4 py-2 text-[13px] font-semibold text-abyss hover:brightness-110 disabled:opacity-50">
           ▶ {loading ? L(lang, "yükleniyor…", "loading…") : L(lang, "Hikâyeyi başlat", "Start the story")}</button>

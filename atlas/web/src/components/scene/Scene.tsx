@@ -66,7 +66,7 @@ export default function Scene() {
           {showPlates && <Plates />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
-          {!story && layers.volumes && <Volumes />}
+          {!story && !fly && layers.volumes && <Volumes />}
           {!story && layers.tubes && <Tubes />}
           {!story && layers.planes && <Planes />}
           {story && <StoryScene />}

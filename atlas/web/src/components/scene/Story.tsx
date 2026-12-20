@@ -309,6 +309,8 @@ function StoryCamera({ meta }: { meta: SequenceMeta }) {
     const [cx, cy] = meta.center_xy_km;
     const R = meta.window.radius_km;
     const target = new THREE.Vector3(cx, cy, -Math.min(meta.mainshock.depth_km, 20) * exag);
+    // the wide intro view is pulled toward central Anatolia (TR-LCC origin) so it does not run off the map edge
+    if (intro) { target.x *= 0.55; target.y *= 0.55; }
     const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.6;
     // intro: a wide, steeper view that shows the plates around the sequence; then fly in
     const dist = (intro ? 1150 : 3.3 * R + 60 * exag) * (aspect < 1 ? Math.pow(1 / aspect, 0.8) : 1);
