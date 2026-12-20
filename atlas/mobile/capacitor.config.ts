@@ -4,7 +4,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // forecast — all under out/data), so it works fully offline.
 const config: CapacitorConfig = {
   appId: "com.muhtalipdede.depremAtlas",
-  appName: "Deprem Atlası",
+  appName: "Deprem Analizi",
   webDir: "../web/out",
   backgroundColor: "#05080f",
   android: {

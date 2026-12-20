@@ -1,4 +1,4 @@
-# Deprem Atlası — mobil uygulama (Android / iOS)
+# Deprem Analizi — mobil uygulama (Android / iOS)
 
 `atlas/web` sitesinin statik dışa aktarımını [Capacitor](https://capacitorjs.com) ile yerel bir
 uygulamaya saran ince bir kabuk. Web koduna dokunmaz: uygulama `../web/out` klasörünü paketler.
@@ -27,7 +27,7 @@ Web tarafında her değişiklikten sonra `npm run build` yeterli; yerel projeler
 
 ## Notlar
 
-- Uygulama kimliği: `com.muhtalipdede.depremAtlas`, adı: **Deprem Atlası** (`capacitor.config.ts`).
+- Uygulama kimliği: `com.muhtalipdede.depremAtlas`, adı: **Deprem Analizi** (`capacitor.config.ts`).
 - İkon ve açılış ekranı `assets/` içindeki PNG'lerden üretilir (`web/app/icon.svg` ile aynı çizim).
   Değiştirince `npm run assets` çalıştır.
 - `android/app/src/main/assets/public` ve `ios/App/App/public` git'e girmez; `cap sync` her seferinde
