@@ -8,7 +8,7 @@ import { bboxToXY } from "@/lib/projection";
 import { useAtlas, type ViewName } from "@/lib/store";
 import { useExtent } from "./Guides";
 
-function viewPose(name: ViewName, ext: ReturnType<typeof bboxToXY>, exag: number) {
+export function viewPose(name: ViewName, ext: ReturnType<typeof bboxToXY>, exag: number) {
   const cx = (ext.xmin + ext.xmax) / 2, cy = (ext.ymin + ext.ymax) / 2;
   const W = Math.max(ext.xmax - ext.xmin, (ext.ymax - ext.ymin) * 1.6);
   const midZ = -12 * exag;

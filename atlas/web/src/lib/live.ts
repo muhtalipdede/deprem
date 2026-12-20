@@ -39,8 +39,8 @@ const BOX = { minlat: 35.5, maxlat: 42.5, minlon: 25.5, maxlon: 45.5 };
 const DAY = 86400e3;
 const REFRESH_MS = 5 * 60e3;
 
-async function fetchUSGS(start: string): Promise<LiveEvent[]> {
-  const q = new URLSearchParams({ format: "geojson", starttime: start, minlatitude: `${BOX.minlat}`, maxlatitude: `${BOX.maxlat}`,
+export async function fetchUSGS(start: string, end?: string): Promise<LiveEvent[]> {
+  const q = new URLSearchParams({ format: "geojson", starttime: start, ...(end ? { endtime: end } : {}), minlatitude: `${BOX.minlat}`, maxlatitude: `${BOX.maxlat}`,
     minlongitude: `${BOX.minlon}`, maxlongitude: `${BOX.maxlon}`, minmagnitude: "2.5", orderby: "time", limit: "3000" });
   const r = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?${q}`);
   if (!r.ok) throw new Error(`USGS ${r.status}`);
@@ -50,8 +50,8 @@ async function fetchUSGS(start: string): Promise<LiveEvent[]> {
     f.properties.mag, f.properties.place ?? "", "usgs"));
 }
 
-async function fetchEMSC(start: string): Promise<LiveEvent[]> {
-  const q = new URLSearchParams({ format: "json", start, minlat: `${BOX.minlat}`, maxlat: `${BOX.maxlat}`, minlon: `${BOX.minlon}`,
+export async function fetchEMSC(start: string, end?: string): Promise<LiveEvent[]> {
+  const q = new URLSearchParams({ format: "json", start, ...(end ? { end } : {}), minlat: `${BOX.minlat}`, maxlat: `${BOX.maxlat}`, minlon: `${BOX.minlon}`,
     maxlon: `${BOX.maxlon}`, minmag: "2.5", orderby: "time", limit: "3000" });
   const r = await fetch(`https://www.seismicportal.eu/fdsnws/event/1/query?${q}`);
   if (r.status === 204) return [];
