@@ -59,6 +59,7 @@ const dict = {
   depthGrid: { tr: "Derinlik ızgarası", en: "Depth grid" },
   faultSurfaces: { tr: "Fay yüzeyleri ve kayma (GEM, model)", en: "Fault surfaces and slip (GEM, model)" },
   plates: { tr: "Plaka hareketi (GPS modeli)", en: "Plate motion (GPS model)" },
+  gaps: { tr: "Sismik boşluk: kayma açığı (model)", en: "Seismic gaps: slip deficit (model)" },
   boundaries: { tr: "Sınırlar", en: "Boundaries" },
   camera: { tr: "Kamera", en: "Camera" },
   perspective: { tr: "Perspektif", en: "Perspective" },

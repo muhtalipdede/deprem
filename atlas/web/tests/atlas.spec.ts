@@ -149,3 +149,20 @@ test("fault fly-through moves along the North Anatolian Fault; plate legend show
   await expect(page.getByTestId("fly-bar")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("seismic-gap layer colours faults by slip deficit with lower-bound caveats", async ({ page }) => {
+  const errors = await ready(page);
+  await page.waitForFunction(() => (window as any).__atlas.getState().assets.gaps?.faults?.length > 100, null, { timeout: 30_000 });
+  await page.evaluate(() => (window as any).__atlas.getState().setLayer("gaps", true));
+  await expect(page.getByTestId("gaps-legend")).toBeAttached();
+  await expect(page.getByTestId("gaps-legend")).toContainText("1900");
+  const g = await page.evaluate(() => {
+    const d = (window as any).__atlas.getState().assets.gaps;
+    const ev = d.events.find((e: any) => e.year === 1999 && e.mw >= 7.5);
+    return { ev: !!ev, method: ev?.rupture_method, fromScene: !!(window as any).__atlasGL.scene.getObjectByName("gaps") };
+  });
+  expect(g.ev).toBe(true); // 1999 İzmit from USGS, not typed in
+  expect(g.method).toMatch(/^story_model/);
+  expect(g.fromScene).toBe(true);
+  expect(errors).toEqual([]);
+});

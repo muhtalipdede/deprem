@@ -39,7 +39,7 @@ seismic-atlas focal-mechanisms --min-mag 4.5      # optional: USGS moment-tensor
 # Geographic assets: Natural Earth outline, places, GEM faults, terrain tiles
 seismic-atlas build-assets
 
-pytest                       # 39 tests, including synthetic-geometry validation
+pytest                       # 40 tests, including synthetic-geometry validation
 seismic-atlas serve --port 8000
 ```
 
@@ -119,6 +119,16 @@ that produced it.
   later aftershocks (day 1–365, > 5 km from the source, M ≥ Mc, fixed depths excluded) in positive ΔCFS is
   shown next to the share of map area that is positive. This is an indicator of where failure became easier,
   not a forecast of time or size, and several sequences do not beat the area baseline.
+* **Seismic gaps / slip deficit (indicator)** (`seismic-atlas build-gaps --out web/public/data`). USGS ComCat
+  events since 1900 with Mw ≥ 6.5 and depth ≤ 40 km mark where GEM faults last ruptured. The rupture is
+  the story's Coulomb source model for the eight story events. Otherwise it is a straight Wells & Coppersmith
+  (1994) surface-rupture length, centred on the nearest point of the fastest GEM fault within 40 km. Points
+  within 12 km count as ruptured. Slip deficit = GEM net slip rate × years since then. Where no event
+  qualifies, the value is a lower bound from 1900, because pre-1900 historical ruptures are not included. Large
+  unilateral ruptures (1939 Erzincan, 1943 Tosya) are longer than the regression, so parts of the central NAF
+  can look like gaps they are not. Subduction interfaces are excluded. As a check, GEM rates on fast
+  boundary faults are compared with the strike-parallel rigid-plate velocity (median 21.9 vs 25.4 mm/yr).
+  This is an indicator, not a probability or a forecast.
 
 ## Scientific methodology
 

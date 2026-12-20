@@ -3,6 +3,7 @@ import { DEPTH_STOPS } from "@/lib/colors";
 import { fmtNum, useT } from "@/lib/i18n";
 import { useAtlas } from "@/lib/store";
 import { Stat } from "./ui";
+import { DEFICIT_MAX, DEFICIT_STOPS } from "../scene/Gaps";
 
 function Legend() {
   const t = useT();
@@ -27,6 +28,7 @@ function Legend() {
           <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-[#ff5fd2]" />{lang === "tr" ? "ters/bindirme" : "reverse/thrust"}</span>
         </div>
       )}
+      {layers.gaps && <GapsLegend />}
       {layers.plates && (
         <p className="mt-2 text-[10.5px] leading-snug text-muted" data-testid="plates-legend">
           <span className="text-[#d38bff]">━</span> {lang === "tr"
@@ -34,6 +36,32 @@ function Legend() {
             : "Plate boundaries (Bird 2003). Arrows and streaks are rigid-plate velocities from GPS Euler vectors (Aktuğ et al. 2009), Eurasia fixed. Flow is accelerated: 1 s = 1 Myr."}
         </p>
       )}
+    </div>
+  );
+}
+
+function GapsLegend() {
+  const lang = useAtlas((s) => s.lang);
+  const g = useAtlas((s) => s.assets.gaps);
+  if (!g) return null;
+  const tr = lang === "tr";
+  const grad = `linear-gradient(90deg, ${DEFICIT_STOPS.map(([v, c]) => `${c} ${(v / DEFICIT_MAX) * 100}%`).join(",")})`;
+  const rc = g.rate_check;
+  return (
+    <div className="mt-2 text-[10.5px] leading-snug text-muted" data-testid="gaps-legend">
+      <div className="mb-1 text-[11px] text-ink">{tr ? "Kayma açığı (m) = fay hızı × son büyük depremden beri geçen süre" : "Slip deficit (m) = fault slip rate × time since the last large rupture"}</div>
+      <div className="h-2 rounded" style={{ background: grad }} />
+      <div className="num mt-0.5 flex justify-between text-[10px]"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+</span></div>
+      <p className="mt-1.5">
+        <span className="text-white">━</span> {tr ? "beyaz çekirdek: 1900'den beri Mw≥6.5 yok, değer alt sınırdır (≥ " : "white core: no Mw≥6.5 since 1900, value is a lower bound (≥ "}{new Date().getFullYear() - g.start_year}{tr ? " yıl)." : " yr)."}
+        {" "}<span className="text-[#73f2ff]">━</span> {tr ? "USGS Mw≥6.5 depremlerin basitleştirilmiş kırık uzunluğu (Wells & Coppersmith 1994; 8 hikâye depremi için artçı tabanlı model)." : "simplified rupture extent of USGS Mw≥6.5 events (Wells & Coppersmith 1994; aftershock-based model for the 8 story events)."}
+      </p>
+      <p className="mt-1">{tr
+        ? "Hız GEM fay veri tabanından. Sabit yükleme ve son depremde tam boşalma varsayılır. 1900 öncesi tarihsel depremler dahil değildir. Büyük tek yönlü kırıklar (ör. 1939 Erzincan ~360 km) regresyondan uzundur; bu yüzden orta KAF gibi yerlerde açık olduğundan büyük görünebilir. Bu bir olasılık ya da tahmin değil, birikmiş gerinim göstergesidir."
+        : "Rates from the GEM fault database. Assumes steady loading and full release in the last event. Pre-1900 historical ruptures are not included. Large unilateral ruptures (e.g. 1939 Erzincan ~360 km) exceed the regression, so deficits along parts of the central NAF can be overstated. An indicator of accumulated strain, not a probability or forecast."}</p>
+      {rc && <p className="mt-1">{tr
+        ? `Kontrol: plaka sınırındaki hızlı faylarda GEM hızı medyanı ${rc.gem_median_mm_yr} mm/yıl, GPS plaka modelinin doğrultu bileşeni ${rc.plate_model_median_mm_yr} mm/yıl.`
+        : `Check: on fast boundary faults the median GEM rate is ${rc.gem_median_mm_yr} mm/yr vs ${rc.plate_model_median_mm_yr} mm/yr strike-parallel from the GPS plate model.`}</p>}
     </div>
   );
 }

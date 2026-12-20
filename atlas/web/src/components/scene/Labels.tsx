@@ -75,7 +75,7 @@ export function LabelOverlay({ items }: { items: LabelItem[] }) {
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       {items.map((it) => (
         <div key={it.id} ref={(el) => { if (el) nodes.set(it.id, el); else nodes.delete(it.id); }}
-          className={`label-tag absolute left-0 top-0 ${it.cls?.includes("major") ? "major" : ""} ${it.cls?.includes("depth") ? "num !text-[#7f93b3]" : ""} ${it.cls?.includes("scale") ? "num" : ""} ${it.cls?.includes("story") ? "num story" : ""} ${it.cls?.includes("plate") ? "plate" : ""}`}
+          className={`label-tag absolute left-0 top-0 ${it.cls?.includes("major") ? "major" : ""} ${it.cls?.includes("depth") ? "num !text-[#7f93b3]" : ""} ${it.cls?.includes("scale") ? "num" : ""} ${it.cls?.includes("story") ? "num story" : ""} ${it.cls?.includes("plate") ? "plate" : ""} ${it.cls?.includes("gap") ? "num gap" : ""}`}
           style={{ display: "none" }}>
           {it.cls?.includes("place") && <span style={{ display: "inline-block", width: 4, height: 4, borderRadius: 2, background: "#dfe7f3", marginRight: 4, verticalAlign: "middle" }} />}
           {it.text}

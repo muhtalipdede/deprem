@@ -233,6 +233,35 @@ def cmd_build_sequences(a):
     print(f"{len(index)} sequences written to {out}")
 
 
+def cmd_build_gaps(a):
+    """Seismic-gap indicator: time since last large rupture and slip deficit on GEM faults."""
+    from .catalog.http import CachedClient
+    from .config import data_dir
+    from .forecast.seismic_gaps import fetch_usgs, seismic_gaps
+    import pandas as pd
+
+    assets = data_dir() / "assets"
+    faults = json.loads((assets / "faults.json").read_text())["faults"]
+    plates = json.loads((assets / "plates.json").read_text()) if (assets / "plates.json").exists() else None
+    usgs = fetch_usgs(CachedClient(), end=a.end)
+    seq_dir = Path(a.out) / "sequences"
+    stories = []
+    if (seq_dir / "index.json").exists():
+        for m in json.loads((seq_dir / "index.json").read_text())["sequences"]:
+            f = seq_dir / f"{m['id']}.stress.json"
+            if f.exists():
+                ms = m["mainshock"]
+                stories.append({"id": m["id"], "time": pd.Timestamp(ms["time"]), "x": ms["x_km"], "y": ms["y_km"],
+                                "patches": json.loads(f.read_text())["patches"]})
+    from datetime import datetime, timezone
+    ref = datetime.strptime(a.end, "%Y-%m-%d").replace(tzinfo=timezone.utc) if a.end else None
+    g = seismic_gaps(faults, usgs, stories, plates, ref)
+    out = Path(a.out) / "geo"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "gaps.json").write_text(_dumps(g, separators=(",", ":")))
+    print(f"gaps: {len(g['faults'])} fault traces, {len(g['events'])} Mw>={g['params']['min_mw']} events -> {out / 'gaps.json'}")
+
+
 def cmd_serve(a):
     import uvicorn
     uvicorn.run("seismic_atlas.api.app:app", host=a.host, port=a.port, reload=False)
@@ -256,6 +285,10 @@ def main(argv=None):
     s = sub.add_parser("build-sequences", help="event extracts for the story (replay) mode")
     s.add_argument("--out", required=True)
     s.set_defaults(fn=cmd_build_sequences)
+    s = sub.add_parser("build-gaps", help="seismic-gap / slip-deficit indicator on GEM faults (USGS 1900+)")
+    s.add_argument("--out", required=True)
+    s.add_argument("--end", help="reference date YYYY-MM-DD (default today)")
+    s.set_defaults(fn=cmd_build_gaps)
     s = sub.add_parser("focal-mechanisms", help="attach USGS moment-tensor nodal planes")
     s.add_argument("--start", default="2000-01-01")
     s.add_argument("--min-mag", type=float, default=4.5)

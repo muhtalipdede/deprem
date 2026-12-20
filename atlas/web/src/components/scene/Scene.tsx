@@ -14,6 +14,7 @@ import Terrain from "./Terrain";
 import FaultSurfaces from "./FaultSurfaces";
 import FlyCamera from "./FlyCamera";
 import Plates, { plateLabelItems } from "./Plates";
+import Gaps, { gapLabelItems } from "./Gaps";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
@@ -37,9 +38,12 @@ export default function Scene() {
   const lang = useAtlas((s) => s.lang);
   const platesData = useAtlas((s) => s.assets.plates);
   const storyIntro = useStory((s) => s.intro);
-  const showPlates = layers.plates && !fly && (!story || storyIntro);
-  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : [])],
-    [baseLabels, story, lang, showPlates, platesData]);
+  const showGaps = layers.gaps && !story && !fly;
+  const showPlates = layers.plates && !fly && !showGaps && (!story || storyIntro);
+  const gapsData = useAtlas((s) => s.assets.gaps);
+  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
+    ...(showGaps ? gapLabelItems(gapsData) : [])],
+    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -62,11 +66,12 @@ export default function Scene() {
         <group scale={[1, 1, exag]} name="model">
           {layers.terrain && <Terrain />}
           {layers.boundaries && <Boundaries />}
-          {layers.faults && <Faults />}
+          {layers.faults && !showGaps && <Faults />}
           {showPlates && <Plates />}
+          {showGaps && <Gaps />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
-          {!story && !fly && layers.volumes && <Volumes />}
+          {!story && !fly && !showGaps && layers.volumes && <Volumes />}
           {!story && layers.tubes && <Tubes />}
           {!story && layers.planes && <Planes />}
           {story && <StoryScene />}
