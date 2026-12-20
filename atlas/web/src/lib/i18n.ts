@@ -57,6 +57,8 @@ const dict = {
   terrain: { tr: "Topoğrafya", en: "Terrain" },
   labels: { tr: "Coğrafi etiketler", en: "Geographic labels" },
   depthGrid: { tr: "Derinlik ızgarası", en: "Depth grid" },
+  faultSurfaces: { tr: "Fay yüzeyleri ve kayma (GEM, model)", en: "Fault surfaces and slip (GEM, model)" },
+  plates: { tr: "Plaka hareketi (GPS modeli)", en: "Plate motion (GPS model)" },
   boundaries: { tr: "Sınırlar", en: "Boundaries" },
   camera: { tr: "Kamera", en: "Camera" },
   perspective: { tr: "Perspektif", en: "Perspective" },

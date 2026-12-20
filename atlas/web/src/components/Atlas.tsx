@@ -12,6 +12,8 @@ import TopBar from "./panels/TopBar";
 import Scene from "./scene/Scene";
 import { StoryBar, StoryGallery, StoryInfo } from "./panels/Story";
 import { useStory } from "@/lib/story";
+import { useFly } from "@/lib/fly";
+import FlyBar from "./panels/FlyBar";
 
 let started = false;
 
@@ -21,6 +23,7 @@ export default function Atlas() {
   const tool = useAtlas((s) => s.tool);
   const set = useAtlas((s) => s.set);
   const story = useStory((s) => s.active);
+  const fly = useFly((s) => s.active);
   useEffect(() => {
     if (started) return;
     started = true;
@@ -35,7 +38,7 @@ export default function Atlas() {
       <div className="pointer-events-none absolute inset-0 flex flex-col">
         <TopBar />
         <div className="relative flex min-h-0 flex-1">
-          <aside className={`${story ? "!hidden " : ""}pointer-events-auto absolute inset-y-0 left-0 z-20 w-[300px] max-w-[88vw] border-r border-line/70 bg-panel/92 backdrop-blur transition-transform md:static md:translate-x-0 ${panelOpen ? "translate-x-0" : "-translate-x-full"}`}>
+          <aside className={`${story || fly ? "!hidden " : ""}pointer-events-auto absolute inset-y-0 left-0 z-20 w-[300px] max-w-[88vw] border-r border-line/70 bg-panel/92 backdrop-blur transition-transform md:static md:translate-x-0 ${panelOpen ? "translate-x-0" : "-translate-x-full"}`}>
             <ControlPanel />
           </aside>
           <div className="relative min-w-0 flex-1">
@@ -43,11 +46,11 @@ export default function Atlas() {
               <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-gold/50 bg-panel/90 px-3 py-1 text-[12px] text-gold">
                 {tool === "section" ? t("sectionHint") : t("customBoxHint")}</div>
             )}
-            <div className="absolute right-3 top-3 hidden max-h-[calc(100%-24px)] w-[290px] lg:block pointer-events-auto">{story ? <StoryInfo /> : <InfoPanel />}</div>
+            <div className="absolute right-3 top-3 hidden max-h-[calc(100%-24px)] w-[290px] lg:block pointer-events-auto">{story ? <StoryInfo /> : fly ? null : <InfoPanel />}</div>
             <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 lg:right-[310px]">
-              {story ? <StoryBar /> : <><SectionChart /><Timeline /></>}
+              {story ? <StoryBar /> : fly ? <FlyBar /> : <><SectionChart /><Timeline /></>}
               <div className="flex items-end justify-between gap-3">
-                {!story && <Disclaimer />}
+                {!story && !fly && <Disclaimer />}
                 <ScaleHud />
               </div>
             </div>

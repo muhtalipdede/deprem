@@ -11,8 +11,11 @@ import { Boundaries, Faults } from "./Lines";
 import Points from "./Points";
 import { Planes, Tubes, Volumes } from "./Structures";
 import Terrain from "./Terrain";
+import FaultSurfaces from "./FaultSurfaces";
+import FlyCamera from "./FlyCamera";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
+import { useFly } from "@/lib/fly";
 import { PickPlane, SectionOverlay, ToolMarkers } from "./Tools";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -29,6 +32,7 @@ export default function Scene() {
   const gridDepth = Math.min(80, Math.max(30, Math.ceil(((recon?.meta?.grid?.nz ?? 20) * (recon?.meta?.grid?.dz ?? 2)) / 10) * 10));
   const baseLabels = useLabelItems(gridDepth);
   const story = useStory((s) => s.active);
+  const fly = useFly((s) => s.active);
   const lang = useAtlas((s) => s.lang);
   const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang)], [baseLabels, story, lang]);
   return (
@@ -47,12 +51,14 @@ export default function Scene() {
       <directionalLight position={[-800, -1200, 1500]} intensity={1.25} />
       <directionalLight position={[900, 600, -600]} intensity={0.35} color="#ffb070" />
       <CameraRig />
+      <FlyCamera />
       <LabelProjector items={labels} />
       <Suspense fallback={null}>
         <group scale={[1, 1, exag]} name="model">
           {layers.terrain && <Terrain />}
           {layers.boundaries && <Boundaries />}
           {layers.faults && <Faults />}
+          {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
           {!story && layers.volumes && <Volumes />}
           {!story && layers.tubes && <Tubes />}

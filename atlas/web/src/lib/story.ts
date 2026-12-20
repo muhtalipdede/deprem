@@ -4,6 +4,11 @@ import { create } from "zustand";
 import { decodePoints, type PointColumns } from "./formats";
 import { fetchBuf } from "./data";
 import type { Lang } from "./i18n";
+import { useFly } from "./fly";
+import { useAtlas } from "./store";
+
+// Story mode uses ×2 vertical exaggeration so deep events and rupture sheets are not visually stretched; restored on exit.
+let prevExag: number | null = null;
 
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/data/sequences";
 
@@ -56,6 +61,9 @@ export async function loadStoryIndex() {
 }
 
 export async function openStory(meta: SequenceMeta) {
+  useFly.getState().set({ active: null, playing: false });
+  if (prevExag == null) prevExag = useAtlas.getState().exaggeration;
+  useAtlas.getState().set({ exaggeration: 2 });
   useStory.getState().set({ loading: true, galleryOpen: false, active: meta, data: null, playing: false });
   const buf = await fetchBuf(`${BASE}/${meta.id}.bin.gz`);
   const p = decodePoints(buf);
@@ -73,7 +81,9 @@ export async function openStory(meta: SequenceMeta) {
 }
 
 export function closeStory() {
+  if (!useStory.getState().active) return;
   useStory.getState().set({ active: null, data: null, playing: false, shock: null });
+  if (prevExag != null) { useAtlas.getState().set({ exaggeration: prevExag }); prevExag = null; }
 }
 
 /** First index with u[i] > x (events are sorted by time). */
