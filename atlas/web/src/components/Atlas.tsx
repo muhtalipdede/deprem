@@ -48,7 +48,7 @@ export default function Atlas() {
               <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-gold/50 bg-panel/90 px-3 py-1 text-[12px] text-gold">
                 {tool === "section" ? t("sectionHint") : t("customBoxHint")}</div>
             )}
-            <div className="absolute right-3 top-3 hidden max-h-[calc(100%-24px)] w-[290px] lg:block pointer-events-auto">{story ? <StoryInfo /> : fly ? null : <InfoPanel />}</div>
+            <div className="pointer-events-none absolute bottom-3 right-3 top-3 hidden w-[290px] lg:flex lg:flex-col [&>*]:pointer-events-auto [&>*]:min-h-0" data-testid="right-panel">{story ? <StoryInfo /> : fly ? null : <InfoPanel />}</div>
             <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 lg:right-[310px]">
               {story ? <StoryBar /> : fly ? <FlyBar /> : <><SectionChart /><Timeline /></>}
               <div className="flex items-end justify-between gap-3">

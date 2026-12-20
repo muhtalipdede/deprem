@@ -82,11 +82,12 @@ export default function Gaps() {
 
 export function gapLabelItems(gaps: any): LabelItem[] {
   if (!gaps) return [];
-  return gaps.events
-    .filter((e: any) => e.mw >= 7.0 && e.rupture_lines.length)
-    .map((e: any) => {
-      const l = e.rupture_lines[0];
-      return { id: `gap-${e.usgs_id}`, x: (l[0] + l[2]) / 2, y: (l[1] + l[3]) / 2, z: 2, cls: "gap",
-        text: `${e.year} M${e.mw.toFixed(1)}${e.rupture_method.startsWith("story") ? " · model" : ""}` };
-    });
+  // anchored at the catalogued epicentre (not the rupture-line midpoint, which can drift onto a
+  // neighbouring segment); story events, then larger events, win where labels would collide
+  const cand = gaps.events.filter((e: any) => e.mw >= 7.0 && e.rupture_lines.length)
+    .sort((a: any, b: any) => (Number(b.rupture_method.startsWith("story")) - Number(a.rupture_method.startsWith("story"))) || b.mw - a.mw);
+  const kept: any[] = [];
+  for (const e of cand) if (kept.every((k) => Math.hypot(k.x - e.x, k.y - e.y) > 55)) kept.push(e);
+  return kept.map((e: any) => ({ id: `gap-${e.usgs_id}`, x: e.x, y: e.y, z: 2, cls: "gap",
+    text: `${e.year} M${e.mw.toFixed(1)}${e.rupture_method.startsWith("story") ? " · model" : ""}` }));
 }

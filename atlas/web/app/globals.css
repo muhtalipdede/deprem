@@ -15,7 +15,7 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-html, body { height: 100%; background: var(--color-abyss); color: var(--color-ink); overscroll-behavior: none; }
+html, body { height: 100%; overflow: hidden; background: var(--color-abyss); color: var(--color-ink); overscroll-behavior: none; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 
 .num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }

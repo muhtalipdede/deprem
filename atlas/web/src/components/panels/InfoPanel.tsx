@@ -146,7 +146,7 @@ export default function InfoPanel() {
   const iso = recon?.meta?.isosurface;
   const g = recon?.meta?.grid;
   return (
-    <div className="scroll-thin space-y-3 overflow-y-auto p-3 text-[12px]" data-testid="info-panel">
+    <div className="scroll-thin max-h-full space-y-3 overflow-y-auto p-3 text-[12px]" data-testid="info-panel">
       <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur"><Selection /></div>
       {recon && (
         <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur">
