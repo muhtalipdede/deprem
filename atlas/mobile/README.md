@@ -8,7 +8,7 @@ Katalog, faylar, hikâyeler ve 2027 olasılık verisi `out/data` içinde olduğu
 ## Gereksinimler
 
 - Node ≥ 24 (Capacitor 9 CLI bunu istiyor; Homebrew `node` yeterli)
-- Android: Android Studio (SDK 36) + JDK 21
+- Android: Android Studio (SDK 37) + JDK 21
 - iOS: Xcode 26+ (Swift Package Manager kullanılıyor, CocoaPods gerekmez)
 
 ## Kurulum ve derleme
