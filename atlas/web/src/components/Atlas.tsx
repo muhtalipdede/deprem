@@ -10,7 +10,7 @@ import SectionChart from "./panels/SectionChart";
 import Timeline from "./panels/Timeline";
 import TopBar from "./panels/TopBar";
 import Scene from "./scene/Scene";
-import { StoryBar, StoryGallery, StoryInfo } from "./panels/Story";
+import { StoryBar, StoryGallery, StoryInfo, StoryIntro } from "./panels/Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
 import FlyBar from "./panels/FlyBar";
@@ -43,6 +43,7 @@ export default function Atlas() {
             <ControlPanel />
           </aside>
           <div className="relative min-w-0 flex-1">
+            {story && <div className="absolute inset-x-3 top-3 z-10 lg:right-[310px]"><StoryIntro /></div>}
             {tool !== "none" && (
               <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-gold/50 bg-panel/90 px-3 py-1 text-[12px] text-gold">
                 {tool === "section" ? t("sectionHint") : t("customBoxHint")}</div>

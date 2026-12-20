@@ -36,7 +36,8 @@ export default function Scene() {
   const fly = useFly((s) => s.active);
   const lang = useAtlas((s) => s.lang);
   const platesData = useAtlas((s) => s.assets.plates);
-  const showPlates = layers.plates && !story && !fly;
+  const storyIntro = useStory((s) => s.intro);
+  const showPlates = layers.plates && !fly && (!story || storyIntro);
   const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : [])],
     [baseLabels, story, lang, showPlates, platesData]);
   return (

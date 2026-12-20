@@ -116,6 +116,11 @@ test("earthquake story replays a real sequence with mainshock wave fronts", asyn
   await page.getByTestId("story-kahramanmaras-2023").click();
   await expect(page.getByTestId("story-bar")).toBeVisible();
   await page.waitForFunction(() => (window as any).__story.getState().data?.n > 10_000, null, { timeout: 60_000 });
+  // intro: tectonic setting with plate motion computed at the epicentre
+  await expect(page.getByTestId("story-intro")).toContainText(/Doğu Anadolu Fayı/);
+  await expect(page.getByTestId("story-intro")).toContainText("mm/yıl");
+  await page.getByTestId("story-start").click();
+  await expect(page.getByTestId("story-intro")).toHaveCount(0);
   expect(await state(page, "s.exaggeration")).toBe(2); // story mode avoids stretching deep events
   const meta = await page.evaluate(() => (window as any).__story.getState().active.mainshock);
   expect(meta.magnitude).toBeGreaterThanOrEqual(7.5); // the largest catalogued event, not a typed-in value

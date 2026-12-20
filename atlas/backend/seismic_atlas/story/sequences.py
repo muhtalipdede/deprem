@@ -56,6 +56,19 @@ def window_radius_km(m: float) -> float:
     return max(60.0, 1.5 * wells_coppersmith(m)["length_km"])
 
 
+def plate_motion_at(lon: float, lat: float) -> dict:
+    """Rigid-plate GPS velocities (Eurasia fixed) evaluated at the epicentre, and Anatolia relative to Arabia."""
+    from ..geo.plates import plate_omegas, velocity_en, REFERENCES
+    om = plate_omegas()
+    def v(w):
+        ve, vn = velocity_en(w, np.array([lon]), np.array([lat]))
+        ve, vn = float(ve[0]), float(vn[0])
+        return {"ve_mm_yr": round(ve, 1), "vn_mm_yr": round(vn, 1), "speed_mm_yr": round(float(np.hypot(ve, vn)), 1),
+                "azimuth_deg": round(float(np.degrees(np.arctan2(ve, vn)) % 360), 0)}
+    return {"frame": "Eurasia fixed", "AT": v(om["AT"]), "AR": v(om["AR"]), "AT_rel_AR": v(om["AT"] - om["AR"]),
+            "reference": REFERENCES["poles"], "note": "rigid-plate model evaluated at the epicentre, not a station measurement"}
+
+
 def _dist_km(x, y, x0, y0):
     return np.hypot(x - x0, y - y0)
 
@@ -130,5 +143,6 @@ def extract_sequence(df: pd.DataFrame, spec: SequenceSpec) -> tuple[dict, pd.Dat
         "sources": sorted(ev["source"].astype(str).unique().tolist()),
         "rupture_estimate": rupture,
         "center_xy_km": [mx, my],
+        "plate_motion": plate_motion_at(float(main["longitude"]), float(main["latitude"])),
     }
     return meta, ev

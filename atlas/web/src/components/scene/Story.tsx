@@ -5,10 +5,12 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { depthColor, depthLUT } from "@/lib/colors";
 import { rumble } from "@/lib/sound";
 import { secToU, upperBound, uToSec, useStory, type SequenceData, type SequenceMeta } from "@/lib/story";
 import { useAtlas } from "@/lib/store";
+import { SETTINGS } from "@/lib/tectonics";
 
 export const VP = 6.0, VS = 3.5; // km/s, average crust (simplified, homogeneous)
 const FLASH_U = 0.08;
@@ -301,15 +303,22 @@ function StoryCamera({ meta }: { meta: SequenceMeta }) {
   const fly = useRef<{ fromP: THREE.Vector3; toP: THREE.Vector3; fromT: THREE.Vector3; toT: THREE.Vector3; t: number } | null>(null);
   const shakeOff = useRef(new THREE.Vector3());
   const userBusy = useRef(false);
+  const intro = useStory((s) => s.intro);
   useEffect(() => {
     if (!controls) return;
     const [cx, cy] = meta.center_xy_km;
     const R = meta.window.radius_km;
     const target = new THREE.Vector3(cx, cy, -Math.min(meta.mainshock.depth_km, 20) * exag);
     const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.6;
-    const dist = (3.3 * R + 60 * exag) * (aspect < 1 ? Math.pow(1 / aspect, 0.8) : 1);
-    const pos = target.clone().add(new THREE.Vector3(-0.28, -0.74, 0.62).normalize().multiplyScalar(dist));
+    // intro: a wide, steeper view that shows the plates around the sequence; then fly in
+    const dist = (intro ? 1150 : 3.3 * R + 60 * exag) * (aspect < 1 ? Math.pow(1 / aspect, 0.8) : 1);
+    const dir = intro ? new THREE.Vector3(-0.12, -0.62, 0.78) : new THREE.Vector3(-0.28, -0.74, 0.62);
+    const pos = target.clone().add(dir.normalize().multiplyScalar(dist));
     fly.current = { fromP: camera.position.clone(), toP: pos, fromT: controls.target.clone(), toT: target, t: 0 };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meta.id, controls, intro]);
+  useEffect(() => {
+    if (!controls) return;
     const start = () => { userBusy.current = true; fly.current = null; };
     const end = () => { userBusy.current = false; };
     controls.addEventListener("start", start); controls.addEventListener("end", end);
@@ -360,6 +369,38 @@ function StoryCamera({ meta }: { meta: SequenceMeta }) {
   return null;
 }
 
+function BoundaryHighlight({ meta }: { meta: SequenceMeta }) {
+  const intro = useStory((s) => s.intro);
+  const ref = useRef<THREE.Mesh>(null);
+  const plates = useAtlas((s) => s.assets.plates);
+  const geom = useMemo(() => {
+    // the PB2002 boundary between the two plates named for this setting, within 450 km of the epicentre
+    const pair = SETTINGS[meta.id]?.pair;
+    if (!pair || !plates) return null;
+    const [cx, cy] = meta.center_xy_km;
+    const parts: THREE.BufferGeometry[] = [];
+    for (const b of plates.boundaries) {
+      if (!((b.a === pair[0] && b.b === pair[1]) || (b.a === pair[1] && b.b === pair[0]))) continue;
+      const pts = (b.xy as number[][]).filter(([x, y]) => Math.hypot(x - cx, y - cy) <= 450).map(([x, y]) => new THREE.Vector3(x, y, 2.5));
+      if (pts.length >= 2) parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 4, 2.2, 6, false));
+    }
+    if (!parts.length) return null;
+    return mergeGeometries(parts);
+  }, [meta.id, meta.center_xy_km, plates]);
+  useEffect(() => () => geom?.dispose(), [geom]);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    ref.current.visible = intro;
+    (ref.current.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.4 * Math.sin(clock.elapsedTime * 3);
+  });
+  if (!geom) return null;
+  return (
+    <mesh ref={ref} geometry={geom} renderOrder={95}>
+      <meshBasicMaterial color="#f2c6ff" transparent depthWrite={false} depthTest={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export default function StoryScene() {
   const meta = useStory((s) => s.active);
   const data = useStory((s) => s.data);
@@ -371,6 +412,7 @@ export default function StoryScene() {
       <StoryEvents data={data} />
       <EnergyShells data={data} meta={meta} />
       <Mainshock meta={meta} />
+      <BoundaryHighlight meta={meta} />
     </>
   );
 }

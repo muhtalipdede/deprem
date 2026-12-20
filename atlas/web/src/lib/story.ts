@@ -20,6 +20,7 @@ export interface SequenceMeta {
   n_events: number; n_before: number; n_after: number; n_after_1d: number;
   max_before: number | null; max_after: number | null; mc_after: number | null; mc_before: number | null;
   fixed_depth_fraction: number | null; sources: string[]; center_xy_km: [number, number];
+  plate_motion?: Record<"AT" | "AR" | "AT_rel_AR", { ve_mm_yr: number; vn_mm_yr: number; speed_mm_yr: number; azimuth_deg: number }> & { reference: string };
   rupture_estimate: null | { length_km: number; width_km: number; reference: string; strike_deg: number; elongation: number;
     center_xy_km: [number, number]; strike_source: string; strike_reliable: boolean };
 }
@@ -38,6 +39,8 @@ export interface StoryState {
   data: SequenceData | null;
   loading: boolean;
   u: number; uMin: number; uMax: number;
+  /** intro card: tectonic setting and plate motion before the replay starts */
+  intro: boolean;
   playing: boolean; speed: number; cinematic: boolean; colorMode: "depth" | "phase"; sound: boolean;
   /** wall-clock bump the scene uses for shake/flash on big events (set by the player) */
   shock: { mag: number; at: number } | null;
@@ -46,7 +49,7 @@ export interface StoryState {
 
 export const useStory = create<StoryState>((set) => ({
   index: null, galleryOpen: false, active: null, data: null, loading: false,
-  u: 0, uMin: -5, uMax: 5, playing: false, speed: 1, cinematic: true, colorMode: "depth", sound: false, shock: null,
+  u: 0, uMin: -5, uMax: 5, intro: false, playing: false, speed: 1, cinematic: true, colorMode: "depth", sound: false, shock: null,
   set: (p) => set(p),
 }));
 
@@ -64,7 +67,7 @@ export async function openStory(meta: SequenceMeta) {
   useFly.getState().set({ active: null, playing: false });
   if (prevExag == null) prevExag = useAtlas.getState().exaggeration;
   useAtlas.getState().set({ exaggeration: 2 });
-  useStory.getState().set({ loading: true, galleryOpen: false, active: meta, data: null, playing: false });
+  useStory.getState().set({ loading: true, galleryOpen: false, active: meta, data: null, playing: false, intro: true });
   const buf = await fetchBuf(`${BASE}/${meta.id}.bin.gz`);
   const p = decodePoints(buf);
   // dt_s is an extra column of the same SAP1 container
@@ -77,7 +80,11 @@ export async function openStory(meta: SequenceMeta) {
   for (let i = 0; i < dt.length; i++) u[i] = secToU(dt[i]);
   const uMin = secToU(-meta.window.days_before * 86400), uMax = secToU(meta.window.days_after * 86400);
   // start a little before the last week so the approach is visible without a long wait
-  useStory.getState().set({ data: { ...p, dt, u }, loading: false, uMin, uMax, u: secToU(-30 * 86400), playing: true, shock: null });
+  useStory.getState().set({ data: { ...p, dt, u }, loading: false, uMin, uMax, u: secToU(-30 * 86400), playing: !useStory.getState().intro, shock: null });
+}
+
+export function startStory() {
+  useStory.getState().set({ intro: false, playing: true });
 }
 
 export function closeStory() {

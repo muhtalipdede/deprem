@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { depthColor } from "@/lib/colors";
 import { fmtNum } from "@/lib/i18n";
 import { unlockSound } from "@/lib/sound";
-import { closeStory, energyJ, fmtLocal, fmtRel, loadStoryIndex, openStory, secToU, upperBound, uToSec, useStory,
+import { SETTINGS, azimuthWord } from "@/lib/tectonics";
+import { closeStory, startStory, energyJ, fmtLocal, fmtRel, loadStoryIndex, openStory, secToU, upperBound, uToSec, useStory,
   type SequenceMeta } from "@/lib/story";
 import { useAtlas } from "@/lib/store";
 import { VP, VS } from "../scene/Story";
@@ -145,6 +146,7 @@ export function StoryBar() {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" data-testid="story-play" onClick={() => {
           if (st.sound) unlockSound();
+          if (st.intro) { startStory(); return; }
           st.set(st.u >= st.uMax ? { u: st.uMin, playing: true } : { playing: !st.playing });
         }} className="flex h-9 w-9 items-center justify-center rounded-full bg-amber text-[15px] text-abyss hover:brightness-110">
           {st.playing ? "❚❚" : "▶"}</button>
@@ -269,6 +271,41 @@ export function StoryInfo() {
       <p className="mt-1 rounded-md border border-line/70 bg-abyss/50 p-2 text-[10.5px] leading-snug text-muted">{L(lang,
         "Kaydedilmiş olayların tekrar oynatmasıdır. Ana şoktan önceki olayların 'öncü' olduğu ancak sonradan bilinebilir. Dalga küreleri ve halkalar görsel vurgudur (ana şokun P/S cepheleri hariç). Hiçbir şey tahmin edilmez.",
         "A replay of catalogued events. Events before a mainshock can only be called foreshocks in hindsight. Shells and rings are visual emphasis (except the mainshock's P/S fronts). Nothing is forecast.")}</p>
+    </div>
+  );
+}
+
+export function StoryIntro() {
+  const lang = useAtlas((s) => s.lang);
+  const meta = useStory((s) => s.active);
+  const intro = useStory((s) => s.intro);
+  const loading = useStory((s) => s.loading);
+  if (!meta || !intro) return null;
+  const st = SETTINGS[meta.id];
+  const pm = st && meta.plate_motion ? meta.plate_motion[st.motion] : null;
+  return (
+    <div className="pointer-events-auto mx-auto w-full max-w-[620px] rounded-xl border border-[#d38bff]/50 bg-panel/94 p-4 shadow-[0_0_40px_rgba(160,90,255,.18)] backdrop-blur" data-testid="story-intro">
+      <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#d8b4ff]">{st?.boundary[lang] ?? L(lang, "Tektonik ortam", "Tectonic setting")}</div>
+      <div className="mt-1 text-[17px] font-semibold text-ink">{meta.name[lang]} · M{meta.mainshock.magnitude.toFixed(1)}</div>
+      {st && <p className="mt-2 text-[13px] leading-relaxed text-ink/85">{st.text[lang]}</p>}
+      {pm && st && (
+        <div className="mt-3 flex items-center gap-3 rounded-lg bg-abyss/60 px-3 py-2">
+          <span className="text-[22px] text-[#c3b2ff]" style={{ display: "inline-block", transform: `rotate(${pm.azimuth_deg}deg)` }}>↑</span>
+          <div className="text-[12px] text-muted">
+            <div><span className="text-ink/90">{st.motionLabel[lang]}:</span> <span className="num text-[15px] text-[#e3dbff]">~{fmtNum(pm.speed_mm_yr, lang, 0)} mm/{L(lang, "yıl", "yr")}</span> · {azimuthWord(pm.azimuth_deg, lang)}{L(lang, " yönünde", "")}</div>
+            <div className="text-[10.5px]">{L(lang, "Episantırda hesaplanan rijit levha hızı (GPS Euler vektörleri, Aktuğ vd. 2009). İstasyon ölçümü değildir.",
+              "Rigid-plate velocity evaluated at the epicentre (GPS Euler vectors, Aktuğ et al. 2009). Not a station measurement.")}</div>
+          </div>
+        </div>
+      )}
+      {st?.caveat && <p className="mt-2 text-[11px] text-muted">{st.caveat[lang]}</p>}
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <span className="text-[10.5px] text-muted">{L(lang, "Mor çizgiler: levha sınırları (Bird 2003). Yanıp sönen: bu depremle ilgili levha sınırı.",
+          "Purple lines: plate boundaries (Bird 2003). Pulsing: the plate boundary relevant to this earthquake.")}</span>
+        <button type="button" onClick={() => startStory()} disabled={loading} data-testid="story-start"
+          className="shrink-0 rounded-full bg-amber px-4 py-2 text-[13px] font-semibold text-abyss hover:brightness-110 disabled:opacity-50">
+          ▶ {loading ? L(lang, "yükleniyor…", "loading…") : L(lang, "Hikâyeyi başlat", "Start the story")}</button>
+      </div>
     </div>
   );
 }
