@@ -22,6 +22,8 @@ import { useForecast } from "@/lib/forecast";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
+import LiveLayer, { liveLabelItems } from "./Live";
+import { useLive } from "@/lib/live";
 import { PickPlane, SectionOverlay, ToolMarkers } from "./Tools";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -50,9 +52,12 @@ export default function Scene() {
   const showNaf = showNafRaw && !story && !fly;
   const patternsData = usePatterns((s) => s.data);
   const showFc = fc.show && !story && !fly;
-  const labels = useMemo(() => [...forecastLabelItems(fc.data, showFc, fc.model, lang), ...migrationLabelItems(patternsData, showNaf), ...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
+  const live = useLive();
+  const liveOpen = live.open && !story && !fly;
+  const showLive = (layers.live || liveOpen) && !story && !fly;
+  const labels = useMemo(() => [...liveLabelItems(live.events, live.af, live.fetchedAt ?? 0, liveOpen, lang), ...forecastLabelItems(fc.data, showFc, fc.model, lang), ...migrationLabelItems(patternsData, showNaf), ...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
     ...(showGaps ? gapLabelItems(gapsData) : [])],
-    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData, showNaf, patternsData, fc.data, fc.model, showFc]);
+    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData, showNaf, patternsData, fc.data, fc.model, showFc, live.events, live.af, live.fetchedAt, liveOpen]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -80,9 +85,10 @@ export default function Scene() {
           {showGaps && <Gaps />}
           {showNaf && <NafMigration />}
           {showFc && <ForecastLayer />}
+          {showLive && <LiveLayer zones={liveOpen} />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
-          {!story && !fly && !showGaps && layers.volumes && <Volumes />}
+          {!story && !fly && !showGaps && !liveOpen && layers.volumes && <Volumes />}
           {!story && layers.tubes && <Tubes />}
           {!story && layers.planes && <Planes />}
           {story && <StoryScene />}

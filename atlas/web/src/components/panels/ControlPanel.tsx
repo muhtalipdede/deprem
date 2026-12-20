@@ -7,7 +7,7 @@ import { useAtlas, type LayerKey } from "@/lib/store";
 import { Button, RangePair, Section, Segmented, Select, Slider, Toggle } from "./ui";
 import { CatalogQuality, Sensitivity } from "./Validation";
 
-const LAYER_SWATCH: Partial<Record<LayerKey, string>> = { volumes: "#f6a93b", tubes: "#ff7a1a", planes: "#c9d4ff", faults: "#3fd3e6", faultSurfaces: "#4fd8ff", plates: "#b7a6ff", gaps: "#ff9a3c", points: "#ffd36b", terrain: "#5d6f8c" };
+const LAYER_SWATCH: Partial<Record<LayerKey, string>> = { live: "#ff4d5e", volumes: "#f6a93b", tubes: "#ff7a1a", planes: "#c9d4ff", faults: "#3fd3e6", faultSurfaces: "#4fd8ff", plates: "#b7a6ff", gaps: "#ff9a3c", points: "#ffd36b", terrain: "#5d6f8c" };
 
 export default function ControlPanel() {
   const t = useT();
@@ -37,7 +37,7 @@ export default function ControlPanel() {
       </Section>
 
       <Section title={t("layers")} testId="section-layers">
-        {(["volumes", "points", "faults", "gaps", "plates", "faultSurfaces", "terrain"] as LayerKey[]).map((k) => (
+        {(["live", "volumes", "points", "faults", "gaps", "plates", "faultSurfaces", "terrain"] as LayerKey[]).map((k) => (
           <Toggle key={k} label={t(k)} checked={s.layers[k]} onChange={(v) => s.setLayer(k, v)} swatch={LAYER_SWATCH[k]} testId={`layer-${k}`} />
         ))}
         <details className="group text-[12px]">

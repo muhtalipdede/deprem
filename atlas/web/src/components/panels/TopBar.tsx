@@ -8,15 +8,17 @@ import { usePatterns } from "@/lib/patterns";
 import { useAtlas, type ViewName } from "@/lib/store";
 import { closeStory, useStory } from "@/lib/story";
 import { startFly, stopFly } from "./FlyBar";
+import { useLive } from "@/lib/live";
 
-type Mode = "atlas" | "stories" | "patterns" | "forecast" | "fly";
+type Mode = "atlas" | "live" | "stories" | "patterns" | "forecast" | "fly";
 
 function useMode(): Mode {
   const story = useStory((s) => s.active || s.galleryOpen);
   const fly = useFly((s) => s.active);
   const pat = usePatterns((s) => s.open || s.showNaf);
   const fc = useForecast((s) => s.open || s.show);
-  return fly ? "fly" : story ? "stories" : fc ? "forecast" : pat ? "patterns" : "atlas";
+  const live = useLive((s) => s.open);
+  return fly ? "fly" : story ? "stories" : fc ? "forecast" : pat ? "patterns" : live ? "live" : "atlas";
 }
 
 /** Leave whatever mode is active and go back to the plain atlas. */
@@ -26,6 +28,7 @@ export function toAtlas() {
   if (useFly.getState().active) stopFly();
   usePatterns.getState().set({ open: false, showNaf: false });
   useForecast.getState().set({ open: false, show: false });
+  useLive.getState().set({ open: false });
 }
 
 export default function TopBar() {
@@ -44,6 +47,9 @@ export default function TopBar() {
       </div>
       <nav className="scroll-thin -mx-1 flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 md:justify-center" aria-label={tr ? "Modlar" : "Modes"} data-testid="mode-tabs">
         <button type="button" className={tab(mode === "atlas")} onClick={toAtlas} data-testid="mode-atlas">{tr ? "Atlas" : "Atlas"}</button>
+        <button type="button" className={`${tab(mode === "live")} flex items-center gap-1`} onClick={() => { toAtlas(); useAtlas.getState().setLayer("live", true); useLive.getState().set({ open: true }); }} data-testid="live-open"
+          title={tr ? "Son depremler ve 7 günlük artçı olasılıkları" : "Latest earthquakes and 7-day aftershock probabilities"}>
+          <span className="h-1.5 w-1.5 rounded-full bg-[#ff4d5e] shadow-[0_0_6px_#ff4d5e]" />{tr ? "Canlı" : "Live"}</button>
         <button type="button" className={tab(mode === "stories")} onClick={() => { toAtlas(); useStory.getState().set({ galleryOpen: true }); }} data-testid="stories-open">
           <span className="hidden sm:inline">✦ {tr ? "Hikâyeler" : "Stories"}</span><span className="sm:hidden">{tr ? "Hikâye" : "Story"}</span></button>
         <button type="button" className={tab(mode === "patterns")} onClick={() => { toAtlas(); usePatterns.getState().set({ open: true }); }} data-testid="patterns-open">

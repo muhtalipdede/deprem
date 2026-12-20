@@ -19,6 +19,8 @@ import { useForecast } from "@/lib/forecast";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
 import FlyBar from "./panels/FlyBar";
+import LivePanel from "./panels/Live";
+import { loadLive, useLive } from "@/lib/live";
 
 let started = false;
 
@@ -31,7 +33,8 @@ export default function Atlas() {
   const fly = useFly((s) => s.active);
   const nafShown = usePatterns((s) => s.showNaf);
   const fcShown = useForecast((s) => s.show);
-  const mapMode = nafShown || fcShown;
+  const liveOpen = useLive((s) => s.open);
+  const mapMode = nafShown || fcShown || liveOpen;
   useEffect(() => {
     if (started) return;
     started = true;
@@ -39,6 +42,8 @@ export default function Atlas() {
     (window as any).__atlas = useAtlas; // exposed for end-to-end tests and debugging
     (window as any).__story = useStory;
     (window as any).__fly = useFly;
+    (window as any).__live = useLive;
+    loadLive().catch(() => {});
     bootstrap().catch((e) => console.error("bootstrap failed", e));
   }, [set]);
   return (
@@ -54,6 +59,7 @@ export default function Atlas() {
             {story && <div className="absolute inset-x-3 top-3 z-10 lg:right-[310px]"><StoryIntro /></div>}
             {!story && !fly && <NafChip />}
             {!story && !fly && <ForecastChip />}
+            {!story && !fly && <LivePanel />}
             {tool !== "none" && (
               <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-gold/50 bg-panel/90 px-3 py-1 text-[12px] text-gold">
                 {tool === "section" ? t("sectionHint") : t("customBoxHint")}</div>
