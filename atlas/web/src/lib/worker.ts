@@ -6,6 +6,9 @@ let seq = 0;
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; kind: string }>();
 const latest = new Map<string, number>();
 let initPromise: Promise<void> | null = null;
+// Resolves once the full catalog has been handed to the worker; calls made earlier wait for it.
+let markPointsReady: () => void = () => {};
+const pointsReady = new Promise<void>((r) => { markPointsReady = r; });
 
 function get(): Worker {
   if (!worker) {
@@ -36,11 +39,12 @@ function call<T = any>(kind: string, msg: any, transfer: Transferable[] = []): P
 
 export function initWorkerPoints(p: PointColumns) {
   const copy = { n: p.n, x: p.x.slice(), y: p.y.slice(), z: p.z.slice(), t: p.t.slice(), mag: p.mag.slice(), flags: p.flags.slice() };
-  initPromise = call("init", { type: "init", points: copy }, [copy.x.buffer, copy.y.buffer, copy.z.buffer, copy.t.buffer, copy.mag.buffer, copy.flags.buffer]);
+  initPromise = call<void>("init", { type: "init", points: copy }, [copy.x.buffer, copy.y.buffer, copy.z.buffer, copy.t.buffer, copy.mag.buffer, copy.flags.buffer])
+    .then(() => markPointsReady());
   return initPromise;
 }
 
 export async function workerCall<T = any>(kind: "kde" | "rethreshold" | "section", msg: any): Promise<T> {
-  if (initPromise) await initPromise;
+  await (initPromise ?? pointsReady);
   return call<T>(kind, { ...msg, type: kind });
 }

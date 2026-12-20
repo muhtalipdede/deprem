@@ -16,6 +16,25 @@ import numpy as np
 log = logging.getLogger("seismic_atlas")
 
 
+def _finite(o):
+    """Recursively replace NaN/inf with None so output is strict JSON."""
+    if isinstance(o, float):
+        return o if np.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    if isinstance(o, np.generic):
+        return _finite(o.item())
+    if isinstance(o, np.ndarray):
+        return _finite(o.tolist())
+    return o
+
+
+def _dumps(o, default=str, **kw) -> str:
+    return json.dumps(_finite(o), default=default, allow_nan=False, **kw)
+
+
 def _pack_terrain(t: dict) -> bytes:
     h = np.round(t["heights"]).astype("<i2")
     hdr = {k: v for k, v in t.items() if k != "heights"}
@@ -130,16 +149,16 @@ def cmd_build_static(a):
         # gzip-compressed binaries: the web client inflates them with DecompressionStream.
         (d / "meshes.bin.gz").write_bytes(gzip.compress(pack_meshes(res.meshes, {"structures": res.structures}), 6))
         tubes = [{**t, "points": np.round(t["points"], 3).tolist(), "radii": np.round(t["radii"], 3).tolist()} for t in res.tubes]
-        (d / "tubes.json").write_text(json.dumps(tubes, separators=(",", ":"), default=float))
+        (d / "tubes.json").write_text(_dumps(tubes, default=float, separators=(",", ":")))
         planes = [{**p, "polygon": np.round(p["polygon"], 3).tolist()} for p in res.planes]
-        (d / "planes.json").write_text(json.dumps(planes, separators=(",", ":"), default=float))
+        (d / "planes.json").write_text(_dumps(planes, default=float, separators=(",", ":")))
         meta = {**res.meta, "structures": res.structures,
                 "tubes_list": [{k: v for k, v in t.items() if k not in ("points", "radii")} for t in res.tubes],
                 "planes_list": [{k: v for k, v in p.items() if k != "polygon"} for p in planes]}
-        (d / "meta.json").write_text(json.dumps(meta, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o)))
+        (d / "meta.json").write_text(_dumps(meta))
         if res.density is not None:
             qb, qmeta = density_quantised(res)
-            hb = json.dumps(qmeta).encode()
+            hb = _dumps(qmeta).encode()
             hb += b" " * ((4 - len(hb) % 4) % 4)
             (d / "density.bin.gz").write_bytes(gzip.compress(b"SAD1" + struct.pack("<I", len(hb)) + hb + qb, 6))
         recons[name] = {"region": spec["region"], "resolution_km": spec["resolution_km"],
@@ -154,7 +173,7 @@ def cmd_build_static(a):
                     "sync": state.get("sources", {})},
         "recons": recons, "regions": REGIONS, "projection": projection_metadata(), "disclaimer": DISCLAIMER,
     }
-    (out / "manifest.json").write_text(json.dumps(manifest, default=str))
+    (out / "manifest.json").write_text(_dumps(manifest))
     print(f"static data written to {out} ({len(sel)} events, {len(recons)} reconstructions)")
 
 

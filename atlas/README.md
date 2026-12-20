@@ -201,10 +201,14 @@ what the tests and static build use.
 
 ## Known limitations
 
-* The bundled catalog is the repository's historical AFAD export, **ending 2023-12-15** (static
-  data covers 2014-01-01 → 2023-12-15, 301,198 events). The sync commands fetch 2024 onward, but
-  the environment that produced this build could not reach the AFAD, USGS and EMSC services; run
-  `seismic-atlas sync` and `build-static` to update. The UI flags the gap.
+* The bundled static data covers 2014-01-01 → 2026-12-19, 419,106 events: the repository's
+  historical AFAD export (to 2023-12-15, 301,198 events) plus EMSC (117,894) and USGS (14 not
+  already in EMSC) synced on 2026-12-20. AFAD's own API (`deprem.afad.gov.tr/apiv2`) returned empty
+  results from the build environment, so **2024 onward comes from EMSC/USGS, not AFAD directly**.
+  EMSC aggregates AFAD and Kandilli solutions, but its magnitudes and depths can differ from
+  AFAD's own; the source of each event is kept and shown. Re-run `seismic-atlas sync` from a
+  network where AFAD answers, then `build-static`, to replace them with AFAD solutions.
+* EMSC events also carry many fixed default depths (~69 %, vs ~63 % for AFAD 2014–2023).
 * AFAD legacy records carry no location uncertainties or magnitude types; uncertainty-aware
   kernels therefore only act on sources that report errors (USGS) and on fixed-depth flags.
 * ~60 % of AFAD depths are the 7 km default. With the default *inflate* mode those events widen
