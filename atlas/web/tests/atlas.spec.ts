@@ -204,3 +204,31 @@ test("2027 forecast panel shows tested probabilities and the map layer", async (
   await expect(page.getByTestId("forecast-chip")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("live mode merges USGS + EMSC and shows 7-day aftershock probabilities", async ({ page }) => {
+  // deterministic feeds: an M6.1 two days ago with aftershocks, reported by both agencies
+  const now = Date.now(), H = 3600e3;
+  const usgs = { type: "FeatureCollection", features: [
+    { id: "us1", properties: { mag: 6.1, time: now - 48 * H, place: "10 km N of Sındırgı, Turkey" }, geometry: { coordinates: [28.18, 39.33, 10] } },
+    { id: "us2", properties: { mag: 4.3, time: now - 30 * H, place: "12 km N of Sındırgı, Turkey" }, geometry: { coordinates: [28.2, 39.3, 8] } },
+  ] };
+  const emsc = { type: "FeatureCollection", features: [
+    { id: "e1", properties: { mag: 6.0, time: new Date(now - 48 * H + 5000).toISOString(), lat: 39.32, lon: 28.17, depth: 11, flynn_region: "WESTERN TURKEY" } },
+    ...[1, 3, 6, 10, 20].map((h, i) => ({ id: `e${i + 2}`, properties: { mag: 4.0 + i * 0.1, time: new Date(now - 48 * H + h * H).toISOString(), lat: 39.3 + i * 0.01, lon: 28.2, depth: 9, flynn_region: "WESTERN TURKEY" } })),
+  ] };
+  await page.route("https://earthquake.usgs.gov/**", (r) => r.fulfill({ json: usgs, headers: { "access-control-allow-origin": "*" } }));
+  await page.route("https://www.seismicportal.eu/**", (r) => r.fulfill({ json: emsc, headers: { "access-control-allow-origin": "*" } }));
+  const errors = await ready(page);
+  await page.getByTestId("live-open").click();
+  await expect(page.getByTestId("live-panel")).toBeVisible();
+  // 2 USGS + 6 EMSC, one duplicate mainshock removed
+  await expect(page.getByTestId("live-status")).toContainText("7 olay");
+  const seq = page.getByTestId("live-seq").first();
+  await expect(seq).toContainText("M6,0");
+  await expect(seq).toContainText("M≥5");
+  await expect(seq).toContainText(/%\d/);
+  await page.getByTestId("live-model").locator("summary").click();
+  await expect(page.getByTestId("live-examples")).toContainText("2023");
+  await expect(page.getByTestId("live-panel")).toContainText("tahmin değildir");
+  expect(errors).toEqual([]);
+});

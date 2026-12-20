@@ -280,6 +280,28 @@ def cmd_build_patterns(a):
     print("patterns:", ", ".join(f"{p['id']}={p['verdict']}" for p in res["patterns"]))
 
 
+def cmd_build_aftershock(a):
+    """Aftershock forecast model calibrated on Türkiye sequences, with pseudo-prospective tests."""
+    from .catalog.store import load_catalog
+    from .config import data_dir
+    from .forecast.aftershock import build_aftershock
+    from .forecast.oneyear import place_name
+    from .geo.assets import write_json
+
+    res = build_aftershock(load_catalog())
+    gz = data_dir() / "assets" / "gazetteer.json"
+    places = json.loads(gz.read_text())["places"] if gz.exists() else []
+    for e in res["examples"]:
+        e["place"] = place_name(places, e["lon"], e["lat"])
+    res.pop("test_rows", None)
+    write_json(res, Path(a.out) / "aftershock.json")
+    p, t = res["params"], res["test"]
+    print(f"{res['n_sequences']} sequences; b={p['b']:.2f} p={p['p']:.2f} c={p['c']:.3f} a={p['a_mean']:.2f}±{p['a_sd']:.2f}")
+    for g in t["groups"]:
+        print(f"  from day {g['T']:.0f}, M>={g['mt']}: observed {g['observed']}/{g['n']}, "
+              f"expected {g['p_bayes']['expected']:.1f}, BSS {g['p_bayes']['bss']:.2f}")
+
+
 def cmd_build_forecast(a):
     """One-year probabilistic forecast with pseudo-prospective tests."""
     import pandas as pd
@@ -341,6 +363,9 @@ def main(argv=None):
     s.add_argument("--out", required=True)
     s.add_argument("--end", default="2026-12-20")
     s.set_defaults(fn=cmd_build_patterns)
+    s = sub.add_parser("build-aftershock", help="aftershock forecast model (R&J + Bayesian update) + tests")
+    s.add_argument("--out", required=True)
+    s.set_defaults(fn=cmd_build_aftershock)
     s = sub.add_parser("build-forecast", help="1-year probabilistic forecast + pseudo-prospective tests")
     s.add_argument("--out", required=True)
     s.add_argument("--start", default="2027-01-01")
