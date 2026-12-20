@@ -82,7 +82,7 @@ export const useAtlas = create<State>((set) => ({
   region: "turkiye", customBbox: null,
   recon: null, reconStatus: { state: "idle", progress: 0 },
   exaggeration: 5, meshOpacity: 0.92, terrainOpacity: 0.42, tubeRadius: 1, colorBy: "depth", minVisibleEvents: 15,
-  layers: { points: false, volumes: true, tubes: false, planes: false, faults: true, faultSurfaces: false, plates: true, gaps: false, terrain: true, labels: true, depthGrid: true, boundaries: true },
+  layers: { points: false, volumes: true, tubes: false, planes: false, faults: true, faultSurfaces: false, plates: false, gaps: false, terrain: true, labels: true, depthGrid: false, boundaries: true },
   cameraMode: "perspective", view: { name: "default", n: 0 }, focus: null,
   tool: "none", toolPts: [],
   section: null,

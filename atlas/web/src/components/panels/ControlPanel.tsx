@@ -36,7 +36,39 @@ export default function ControlPanel() {
         {s.customBbox && <p className="num text-[11px] text-muted">{s.customBbox.map((v) => v.toFixed(2)).join(", ")}</p>}
       </Section>
 
-      <Section title={t("data")}>
+      <Section title={t("layers")} testId="section-layers">
+        {(["volumes", "points", "faults", "gaps", "plates", "faultSurfaces", "terrain"] as LayerKey[]).map((k) => (
+          <Toggle key={k} label={t(k)} checked={s.layers[k]} onChange={(v) => s.setLayer(k, v)} swatch={LAYER_SWATCH[k]} testId={`layer-${k}`} />
+        ))}
+        <details className="group text-[12px]">
+          <summary className="cursor-pointer list-none text-[11px] text-muted hover:text-ink">
+            <span className="mr-1 inline-block transition-transform group-open:rotate-90">▸</span>{lang === "tr" ? "Daha fazla katman" : "More layers"}</summary>
+          <div className="mt-2 space-y-1">
+            {(["tubes", "planes", "boundaries", "labels", "depthGrid"] as LayerKey[]).map((k) => (
+              <Toggle key={k} label={t(k)} checked={s.layers[k]} onChange={(v) => s.setLayer(k, v)} swatch={LAYER_SWATCH[k]} testId={`layer-${k}`} />
+            ))}
+          </div>
+        </details>
+      </Section>
+
+      <Section title={t("display")} defaultOpen={false} testId="section-display">
+        <div>
+          <div className="mb-1 flex justify-between text-[12px]"><span>{t("exaggeration")}</span><span className="num text-amber">×{s.exaggeration}</span></div>
+          <Segmented value={s.exaggeration} onChange={(v) => s.set({ exaggeration: v })} testId="exaggeration"
+            options={[1, 2, 5, 10, 20].map((v) => ({ value: v, label: `${v}×` }))} />
+        </div>
+        <Slider label={t("meshOpacity")} value={s.meshOpacity} min={0.1} max={1} step={0.02} format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => s.set({ meshOpacity: v })} />
+        <Slider label={t("terrainOpacity")} value={s.terrainOpacity} min={0} max={1} step={0.02} format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => s.set({ terrainOpacity: v })} />
+        <Slider label={t("tubeRadius")} value={s.tubeRadius} min={0.25} max={3} step={0.05} format={(v) => `×${v.toFixed(2)}`} onChange={(v) => s.set({ tubeRadius: v })} />
+        <Slider label={t("clusterVisibility")} value={s.minVisibleEvents} min={0} max={1000} step={5} format={(v) => `≥ ${v} ${t("events")}`} onChange={(v) => s.set({ minVisibleEvents: v })} />
+        <div>
+          <div className="mb-1 text-[12px]">{t("colorBy")}</div>
+          <Segmented value={s.colorBy} onChange={(v) => s.set({ colorBy: v })} options={[
+            { value: "depth", label: t("colorDepth") }, { value: "support", label: t("colorSupport") }, { value: "stability", label: t("colorStability") }]} />
+        </div>
+      </Section>
+
+      <Section title={t("data")} defaultOpen={false} testId="section-data">
         <div className="grid grid-cols-2 gap-2 text-[12px]">
           <label>{t("startDate")}<input type="date" value={f.start} onChange={(e) => s.setFilters({ start: e.target.value })} onBlur={commitFilters}
             className="mt-1 w-full rounded-md border border-line bg-abyss/70 px-1.5 py-1 text-[12px]" /></label>
@@ -67,7 +99,7 @@ export default function ControlPanel() {
         <Toggle label={t("excludeFixed")} checked={f.hideFixed} onChange={(v) => s.setFilters({ hideFixed: v })} />
       </Section>
 
-      <Section title={t("reconstruction")} badge={<span className="rounded bg-panel-2 px-1.5 py-px text-[9px] normal-case tracking-normal text-amber">
+      <Section title={t("reconstruction")} defaultOpen={false} testId="section-recon" badge={<span className="rounded bg-panel-2 px-1.5 py-px text-[9px] normal-case tracking-normal text-amber">
         {s.recon?.origin === "server" ? t("server") : s.recon?.origin === "preview" ? t("preview") : t("precomputed")}</span>}>
         <div className="space-y-1">
           <Toggle label={t("algIso")} checked={p.iso} onChange={(v) => s.setParams({ iso: v })} swatch="#f6a93b" />
@@ -100,29 +132,6 @@ export default function ControlPanel() {
         {!api && <p className="text-[11px] leading-snug text-muted">{lang === "tr"
           ? "Statik mod: tüp ve düzlemler önceden hesaplanmıştır; yeniden hesaplama yalnızca KDE izoyüzeyini tarayıcıda üretir. Uyarlamalı çekirdek ve bootstrap için sunucuyu çalıştırın."
           : "Static mode: tubes and planes are precomputed; recomputing regenerates the KDE isosurface in the browser only. Run the API server for adaptive kernels and bootstrap."}</p>}
-      </Section>
-
-      <Section title={t("display")}>
-        <div>
-          <div className="mb-1 flex justify-between text-[12px]"><span>{t("exaggeration")}</span><span className="num text-amber">×{s.exaggeration}</span></div>
-          <Segmented value={s.exaggeration} onChange={(v) => s.set({ exaggeration: v })} testId="exaggeration"
-            options={[1, 2, 5, 10, 20].map((v) => ({ value: v, label: `${v}×` }))} />
-        </div>
-        <Slider label={t("meshOpacity")} value={s.meshOpacity} min={0.1} max={1} step={0.02} format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => s.set({ meshOpacity: v })} />
-        <Slider label={t("terrainOpacity")} value={s.terrainOpacity} min={0} max={1} step={0.02} format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => s.set({ terrainOpacity: v })} />
-        <Slider label={t("tubeRadius")} value={s.tubeRadius} min={0.25} max={3} step={0.05} format={(v) => `×${v.toFixed(2)}`} onChange={(v) => s.set({ tubeRadius: v })} />
-        <Slider label={t("clusterVisibility")} value={s.minVisibleEvents} min={0} max={1000} step={5} format={(v) => `≥ ${v} ${t("events")}`} onChange={(v) => s.set({ minVisibleEvents: v })} />
-        <div>
-          <div className="mb-1 text-[12px]">{t("colorBy")}</div>
-          <Segmented value={s.colorBy} onChange={(v) => s.set({ colorBy: v })} options={[
-            { value: "depth", label: t("colorDepth") }, { value: "support", label: t("colorSupport") }, { value: "stability", label: t("colorStability") }]} />
-        </div>
-      </Section>
-
-      <Section title={t("layers")}>
-        {(["volumes", "tubes", "planes", "points", "faults", "faultSurfaces", "plates", "gaps", "terrain", "boundaries", "labels", "depthGrid"] as LayerKey[]).map((k) => (
-          <Toggle key={k} label={t(k)} checked={s.layers[k]} onChange={(v) => s.setLayer(k, v)} swatch={LAYER_SWATCH[k]} testId={`layer-${k}`} />
-        ))}
       </Section>
 
       <Section title={t("crossSection")} defaultOpen={false}>

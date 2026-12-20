@@ -1,16 +1,16 @@
 "use client";
 import { useState, type ReactNode } from "react";
 
-export function Section({ title, children, defaultOpen = true, badge }: { title: string; children: ReactNode; defaultOpen?: boolean; badge?: ReactNode }) {
+export function Section({ title, children, defaultOpen = true, badge, testId }: { title: string; children: ReactNode; defaultOpen?: boolean; badge?: ReactNode; testId?: string }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className="border-b border-line/70">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={testId}
         className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.14em] text-muted hover:text-ink">
         <span className="flex items-center gap-2">{title}{badge}</span>
         <span className={`text-[10px] transition-transform ${open ? "rotate-90" : ""}`}>▶</span>
       </button>
-      {open && <div className="space-y-3 px-4 pb-4">{children}</div>}
+      <div className={open ? "space-y-3 px-4 pb-4" : "hidden"}>{children}</div>
     </section>
   );
 }

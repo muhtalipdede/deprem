@@ -6,7 +6,7 @@ async function ready(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.getByTestId("app-title")).toBeVisible();
+  await expect(page.getByTestId("mode-tabs")).toBeVisible();
   await page.waitForFunction(() => (window as any).__atlas?.getState().recon?.structures?.length > 0, null, { timeout: 120_000 });
   await page.waitForFunction(() => (window as any).__atlas?.getState().points?.n > 100_000, null, { timeout: 120_000 });
   return errors;
@@ -51,15 +51,16 @@ test("region preset loads a higher-resolution regional reconstruction", async ({
   expect(await state(page, "s.recon.structures.length")).toBeGreaterThan(0);
 });
 
-test("threshold change re-extracts isosurfaces in the worker", async ({ page }) => {
+test("threshold change re-extracts isosurfaces in the worker", async ({ page, isMobile }) => {
   await ready(page);
   const before = await state(page, "s.recon.meta.isosurface.tau_per_km3");
   await page.evaluate(() => { const s = (window as any).__atlas.getState(); s.setParams({ threshold: 0.3 }); });
   await page.evaluate(() => (window as any).__atlas.getState().set({ reconStatus: { state: "idle", progress: 0 } }));
   // drive through the UI: committing the slider triggers re-thresholding
   const slider = page.getByTestId("threshold");
-  if (await slider.isVisible()) { await slider.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.up("ArrowRight"); }
-  else { await page.getByTestId("menu-toggle").click(); await slider.focus(); await page.keyboard.press("ArrowRight"); }
+  if (isMobile) await page.getByTestId("menu-toggle").click();
+  await page.getByTestId("section-recon").click(); // advanced section is collapsed by default
+  await slider.focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.up("ArrowRight");
   await page.waitForFunction((b) => (window as any).__atlas.getState().recon?.meta?.isosurface?.tau_per_km3 !== b, before, { timeout: 90_000 });
   expect(await state(page, "s.recon.origin")).toBe("preview");
   expect(await state(page, "s.recon.structures.length")).toBeGreaterThan(0);
@@ -68,6 +69,7 @@ test("threshold change re-extracts isosurfaces in the worker", async ({ page }) 
 test("vertical exaggeration and layer toggles", async ({ page, isMobile }) => {
   await ready(page);
   if (isMobile) await page.getByTestId("menu-toggle").click();
+  await page.getByTestId("section-display").click(); // "Görünüm" is collapsed by default
   await page.getByTestId("exaggeration").getByText("10×").click();
   expect(await state(page, "s.exaggeration")).toBe(10);
   await expect(page.getByTestId("scale-hud")).toContainText("×10");
@@ -141,6 +143,7 @@ test("earthquake story replays a real sequence with mainshock wave fronts", asyn
 
 test("fault fly-through moves along the North Anatolian Fault; plate legend shown", async ({ page }) => {
   const errors = await ready(page);
+  await page.evaluate(() => (window as any).__atlas.getState().setLayer("plates", true)); // plates are off by default
   await expect(page.getByTestId("plates-legend")).toBeAttached();
   await page.getByTestId("fly-select").selectOption("naf");
   await expect(page.getByTestId("fly-bar")).toBeVisible();

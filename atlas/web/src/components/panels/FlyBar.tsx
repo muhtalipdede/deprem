@@ -18,6 +18,12 @@ export function startFly(id: string) {
   useFly.getState().set({ active: r, s: 0, playing: true });
 }
 
+export function stopFly() {
+  useFly.getState().set({ active: null, playing: false });
+  useAtlas.getState().set({ exaggeration: prevExag });
+  useAtlas.getState().requestView("default");
+}
+
 export default function FlyBar() {
   const lang = useAtlas((s) => s.lang);
   const st = useFly();
@@ -40,7 +46,7 @@ export default function FlyBar() {
             options={[{ value: 15, label: "15 km/s" }, { value: 30, label: "30" }, { value: 60, label: "60" }]} />
           <Segmented value={st.depth} onChange={(v) => st.set({ depth: v })}
             options={[{ value: 3, label: "3 km" }, { value: 8, label: "8" }, { value: 15, label: "15" }]} />
-          <button type="button" onClick={() => { st.set({ active: null, playing: false }); useAtlas.getState().set({ exaggeration: prevExag }); useAtlas.getState().requestView("default"); }}
+          <button type="button" onClick={stopFly}
             className="rounded-md border border-line px-2 py-1 text-[11px] text-muted hover:text-ink" data-testid="fly-close">✕ {L(lang, "Çık", "Exit")}</button>
         </div>
       </div>

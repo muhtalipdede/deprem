@@ -145,11 +145,20 @@ export default function InfoPanel() {
   const sum = manifest?.summary;
   const iso = recon?.meta?.isosurface;
   const g = recon?.meta?.grid;
+  const sel = useAtlas((s) => s.selection);
+  const mode = useAtlas((s) => s.mode);
   return (
-    <div className="scroll-thin max-h-full space-y-3 overflow-y-auto p-3 text-[12px]" data-testid="info-panel">
-      <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur"><Selection /></div>
+    <div className="scroll-thin max-h-full space-y-2 overflow-y-auto p-3 text-[12px]" data-testid="info-panel">
+      {sel && <div className="rounded-lg border border-amber/40 bg-panel/85 p-3 backdrop-blur"><Selection /></div>}
+      <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur"><Legend />
+        {!sel && <p className="mt-2 border-t border-line/50 pt-2 text-[10.5px] text-muted">{t("selectHint")}</p>}</div>
+      <details className="group rounded-lg border border-line/80 bg-panel/80 backdrop-blur" data-testid="details">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted hover:text-ink">
+          <span>{lang === "tr" ? "Ayrıntılar: katalog ve model" : "Details: catalogue and model"}</span>
+          <span className="text-[10px] transition-transform group-open:rotate-90">▶</span></summary>
+        <div className="space-y-3 px-3 pb-3">
       {recon && (
-        <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur">
+        <div>
           <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">{t("reconstruction")}</div>
           <Stat label={t("structures")} value={`${recon.structures.length} · ${recon.tubes.length} ${t("tubes").toLowerCase()} · ${recon.planes.length} ${lang === "tr" ? "düzlem" : "planes"}`} tone="inferred" />
           {iso && <Stat label={t("tau")} value={`${fmtNum(iso.tau_per_km3, lang, 4)} /km³`} tone="visual" />}
@@ -158,8 +167,8 @@ export default function InfoPanel() {
           {recon.meta?.data?.n_events != null && <Stat label={t("events")} value={fmtNum(recon.meta.data.n_events, lang)} tone="measured" />}
         </div>
       )}
-      <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur">
-        <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">{t("catalog")}</div>
+      <div>
+        <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">{t("catalog")} <span className="ml-1 rounded bg-panel-2 px-1 py-px text-[9px] normal-case tracking-normal">{mode === "api" ? "API" : "static"}</span></div>
         <Stat label={t("events")} value={`${fmtNum(points?.n ?? 0, lang)}${total && points && points.n < total ? ` / ${fmtNum(total, lang)}` : ""}`} tone="measured" />
         {sum?.time_range && <Stat label={lang === "tr" ? "Dönem" : "Period"} value={`${sum.time_range[0].slice(0, 10)} → ${sum.time_range[1].slice(0, 10)}`} tone="measured" />}
         {sum?.completeness?.mc != null && <Stat label="Mc" value={fmtNum(sum.completeness.mc, lang, 1)} tone="inferred" />}
@@ -171,7 +180,8 @@ export default function InfoPanel() {
             : `${t("dataGap")}: the catalog ends on ${sum.time_range[1].slice(0, 10)}. A sync is required for recent data.`}</p>
         )}
       </div>
-      <div className="rounded-lg border border-line/80 bg-panel/80 p-3 backdrop-blur"><Legend /></div>
+        </div>
+      </details>
     </div>
   );
 }
