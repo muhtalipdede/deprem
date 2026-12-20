@@ -15,6 +15,8 @@ import FaultSurfaces from "./FaultSurfaces";
 import FlyCamera from "./FlyCamera";
 import Plates, { plateLabelItems } from "./Plates";
 import Gaps, { gapLabelItems } from "./Gaps";
+import NafMigration, { migrationLabelItems } from "./Migration";
+import { usePatterns } from "@/lib/patterns";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
@@ -39,11 +41,14 @@ export default function Scene() {
   const platesData = useAtlas((s) => s.assets.plates);
   const storyIntro = useStory((s) => s.intro);
   const showGaps = layers.gaps && !story && !fly;
-  const showPlates = layers.plates && !fly && !showGaps && (!story || storyIntro);
+  const showNafRaw = usePatterns((s) => s.showNaf);
+  const showPlates = layers.plates && !fly && !showGaps && !(showNafRaw && !story) && (!story || storyIntro);
   const gapsData = useAtlas((s) => s.assets.gaps);
-  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
+  const showNaf = showNafRaw && !story && !fly;
+  const patternsData = usePatterns((s) => s.data);
+  const labels = useMemo(() => [...migrationLabelItems(patternsData, showNaf), ...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : []),
     ...(showGaps ? gapLabelItems(gapsData) : [])],
-    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData]);
+    [baseLabels, story, lang, showPlates, platesData, showGaps, gapsData, showNaf, patternsData]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -69,6 +74,7 @@ export default function Scene() {
           {layers.faults && !showGaps && <Faults />}
           {showPlates && <Plates />}
           {showGaps && <Gaps />}
+          {showNaf && <NafMigration />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
           {!story && !fly && !showGaps && layers.volumes && <Volumes />}

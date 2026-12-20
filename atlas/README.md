@@ -39,7 +39,7 @@ seismic-atlas focal-mechanisms --min-mag 4.5      # optional: USGS moment-tensor
 # Geographic assets: Natural Earth outline, places, GEM faults, terrain tiles
 seismic-atlas build-assets
 
-pytest                       # 40 tests, including synthetic-geometry validation
+pytest                       # 42 tests, including synthetic-geometry validation
 seismic-atlas serve --port 8000
 ```
 
@@ -129,6 +129,19 @@ that produced it.
   can look like gaps they are not. Subduction interfaces are excluded. As a check, GEM rates on fast
   boundary faults are compared with the strike-parallel rigid-plate velocity (median 21.9 vs 25.4 mm/yr).
   This is an indicator, not a probability or a forecast.
+* **Patterns in the historical data** (`seismic-atlas build-patterns --out web/public/data`, after `build-gaps`).
+  Each pattern is tested on this catalogue against random times and places, or against a physical expectation,
+  and gets a verdict:
+  * holds: foreshocks (25 % of M≥5.5 mainshocks vs 6 % by chance, yet only 1.8 % of M≥4 events are
+    followed by a larger M≥5.5);
+  * holds: Båth's law (mean gap 1.10);
+  * holds: Omori p (median 0.95 over the eight stories);
+  * holds: westward NAF migration 1939–1999 (ρ = −0.86, permutation p = 0.004, n = 8);
+  * weak: Gutenberg–Richter extrapolation (fits M6, under-predicts M≥7 about 3×);
+  * does not hold: regional clustering of M≥6 since 1900 (CV inside the Poisson range);
+  * does not hold: pre-mainshock quiescence. Classic GK declustering removes the months before a mainshock and
+    produces a false quiescence, so only aftershocks are removed here;
+  * does not hold: b-value drop (n = 7).
 
 ## Scientific methodology
 

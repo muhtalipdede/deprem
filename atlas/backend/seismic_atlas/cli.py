@@ -262,6 +262,24 @@ def cmd_build_gaps(a):
     print(f"gaps: {len(g['faults'])} fault traces, {len(g['events'])} Mw>={g['params']['min_mw']} events -> {out / 'gaps.json'}")
 
 
+def cmd_build_patterns(a):
+    """Statistical patterns in the historical catalogue, each against a baseline."""
+    from .catalog.http import CachedClient
+    from .catalog.store import load_catalog
+    from .config import data_dir
+    from .forecast.seismic_gaps import fetch_usgs
+    from .patterns.analysis import build_patterns
+
+    out = Path(a.out)
+    faults = json.loads((data_dir() / "assets" / "faults.json").read_text())["faults"]
+    seqs = json.loads((out / "sequences" / "index.json").read_text())["sequences"]
+    gaps = json.loads((out / "geo" / "gaps.json").read_text())
+    usgs = fetch_usgs(CachedClient(), end=a.end)
+    res = build_patterns(load_catalog(), usgs, seqs, gaps, faults)
+    (out / "patterns.json").write_text(_dumps(res, separators=(",", ":")))
+    print("patterns:", ", ".join(f"{p['id']}={p['verdict']}" for p in res["patterns"]))
+
+
 def cmd_serve(a):
     import uvicorn
     uvicorn.run("seismic_atlas.api.app:app", host=a.host, port=a.port, reload=False)
@@ -289,6 +307,10 @@ def main(argv=None):
     s.add_argument("--out", required=True)
     s.add_argument("--end", help="reference date YYYY-MM-DD (default today)")
     s.set_defaults(fn=cmd_build_gaps)
+    s = sub.add_parser("build-patterns", help="historical patterns vs baselines (needs build-sequences, build-gaps)")
+    s.add_argument("--out", required=True)
+    s.add_argument("--end", default="2026-12-20")
+    s.set_defaults(fn=cmd_build_patterns)
     s = sub.add_parser("focal-mechanisms", help="attach USGS moment-tensor nodal planes")
     s.add_argument("--start", default="2000-01-01")
     s.add_argument("--min-mag", type=float, default=4.5)

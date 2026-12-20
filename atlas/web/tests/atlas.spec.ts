@@ -166,3 +166,19 @@ test("seismic-gap layer colours faults by slip deficit with lower-bound caveats"
   expect(g.fromScene).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("patterns panel shows tested patterns with verdicts and the NAF migration on the map", async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByTestId("patterns-open").click();
+  await expect(page.getByTestId("pattern-foreshocks")).toBeVisible({ timeout: 30_000 });
+  // verdicts come from the build, not typed in: Omori holds, quiescence does not
+  await expect(page.getByTestId("pattern-omori").locator("[data-verdict]")).toHaveAttribute("data-verdict", "holds");
+  await expect(page.getByTestId("pattern-quiescence").locator("[data-verdict]")).toHaveAttribute("data-verdict", "does_not_hold");
+  await page.getByTestId("pattern-naf-show").click();
+  await expect(page.getByTestId("patterns-panel")).toHaveCount(0);
+  await expect(page.getByTestId("naf-chip")).toBeVisible();
+  expect(await page.evaluate(() => !!(window as any).__atlasGL.scene.getObjectByName("naf-migration"))).toBe(true);
+  await page.getByTestId("naf-chip-close").click();
+  await expect(page.getByTestId("naf-chip")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
