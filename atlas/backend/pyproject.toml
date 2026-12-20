@@ -28,6 +28,7 @@ dependencies = [
 geo = ["geopandas>=0.14"]
 postgis = ["psycopg[binary]>=3.1"]
 vtk = ["pyvista>=0.43"]
+stress = ["pyrocko>=2024.1"]  # Okada dislocations for Coulomb ΔCFS (build-sequences)
 dev = ["pytest>=8"]
 
 [project.scripts]

@@ -11,6 +11,7 @@ import { rumble } from "@/lib/sound";
 import { secToU, upperBound, uToSec, useStory, type SequenceData, type SequenceMeta } from "@/lib/story";
 import { useAtlas } from "@/lib/store";
 import { SETTINGS } from "@/lib/tectonics";
+import StressLayer from "./Stress";
 
 export const VP = 6.0, VS = 3.5; // km/s, average crust (simplified, homogeneous)
 const FLASH_U = 0.08;
@@ -224,7 +225,7 @@ function Mainshock({ meta }: { meta: SequenceMeta }) {
       (star.current.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.45 * k;
     }
     if (sheet.current) {
-      sheet.current.visible = st.u >= 0;
+      sheet.current.visible = st.u >= 0 && !(st.showStress && st.stress);
       (sheet.current.material as THREE.MeshBasicMaterial).opacity = 0.22 * Math.min(1, Math.max(st.u, 0) / 0.6);
     }
   });
@@ -415,6 +416,7 @@ export default function StoryScene() {
       <EnergyShells data={data} meta={meta} />
       <Mainshock meta={meta} />
       <BoundaryHighlight meta={meta} />
+      <StressLayer />
     </>
   );
 }

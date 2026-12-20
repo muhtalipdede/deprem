@@ -21,8 +21,15 @@ export interface SequenceMeta {
   max_before: number | null; max_after: number | null; mc_after: number | null; mc_before: number | null;
   fixed_depth_fraction: number | null; sources: string[]; center_xy_km: [number, number];
   plate_motion?: Record<"AT" | "AR" | "AT_rel_AR", { ve_mm_yr: number; vn_mm_yr: number; speed_mm_yr: number; azimuth_deg: number }> & { reference: string };
+  stress?: { model: any; validation: null | { n_aftershocks: number; fraction_positive: number | null; area_fraction_positive: number | null; definition: string };
+    receiver_mechanism: { strike: number; dip: number; rake: number } };
   rupture_estimate: null | { length_km: number; width_km: number; reference: string; strike_deg: number; elongation: number;
     center_xy_km: [number, number]; strike_source: string; strike_reliable: boolean };
+}
+export interface StressData {
+  patches: { x: number; y: number; top_km: number; strike: number; dip: number; length_km: number; width_km: number; rake: number }[];
+  map: { x0: number; y0: number; dx: number; nx: number; ny: number; depth_km: number; values: Float32Array };
+  faults: { xy: number[][]; dcfs_bar: (number | null)[] }[];
 }
 export interface SequenceData extends PointColumns { dt: Float32Array; u: Float32Array }
 
@@ -39,6 +46,7 @@ export interface StoryState {
   data: SequenceData | null;
   loading: boolean;
   u: number; uMin: number; uMax: number;
+  stress: StressData | null; showStress: boolean;
   /** intro card: tectonic setting and plate motion before the replay starts */
   intro: boolean;
   playing: boolean; speed: number; cinematic: boolean; colorMode: "depth" | "phase"; sound: boolean;
@@ -49,7 +57,7 @@ export interface StoryState {
 
 export const useStory = create<StoryState>((set) => ({
   index: null, galleryOpen: false, active: null, data: null, loading: false,
-  u: 0, uMin: -5, uMax: 5, intro: false, playing: false, speed: 1, cinematic: true, colorMode: "depth", sound: false, shock: null,
+  u: 0, uMin: -5, uMax: 5, stress: null, showStress: true, intro: false, playing: false, speed: 1, cinematic: true, colorMode: "depth", sound: false, shock: null,
   set: (p) => set(p),
 }));
 
@@ -68,6 +76,15 @@ export async function openStory(meta: SequenceMeta) {
   if (prevExag == null) prevExag = useAtlas.getState().exaggeration;
   useAtlas.getState().set({ exaggeration: 2 });
   useStory.getState().set({ loading: true, galleryOpen: false, active: meta, data: null, playing: false, intro: true });
+  useStory.getState().set({ stress: null });
+  fetch(`${BASE}/${meta.id}.stress.json`).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || useStory.getState().active?.id !== meta.id) return;
+    const raw = atob(j.map.data), q = new Int8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) q[i] = (raw.charCodeAt(i) << 24) >> 24;
+    const S = j.map.scale_bar, k = Math.asinh(j.map.vmax_bar / S) / 127, values = new Float32Array(q.length);
+    for (let i = 0; i < q.length; i++) values[i] = S * Math.sinh(q[i] * k);
+    useStory.getState().set({ stress: { patches: j.patches, faults: j.faults, map: { ...j.map, values } } });
+  }).catch((e) => console.error("stress", e));
   const buf = await fetchBuf(`${BASE}/${meta.id}.bin.gz`);
   const p = decodePoints(buf);
   // dt_s is an extra column of the same SAP1 container
@@ -89,7 +106,7 @@ export function startStory() {
 
 export function closeStory() {
   if (!useStory.getState().active) return;
-  useStory.getState().set({ active: null, data: null, playing: false, shock: null });
+  useStory.getState().set({ active: null, data: null, stress: null, playing: false, shock: null });
   if (prevExag != null) { useAtlas.getState().set({ exaggeration: prevExag }); prevExag = null; }
 }
 

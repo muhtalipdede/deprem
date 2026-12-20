@@ -161,6 +161,8 @@ export function StoryBar() {
             options={[{ value: 0.5, label: "½×" }, { value: 1, label: "1×" }, { value: 2, label: "2×" }, { value: 4, label: "4×" }]} />
           <Segmented value={st.colorMode} onChange={(v) => st.set({ colorMode: v })}
             options={[{ value: "depth", label: L(lang, "Derinlik", "Depth") }, { value: "phase", label: L(lang, "Önce/Sonra", "Before/After") }]} />
+          <button type="button" onClick={() => st.set({ showStress: !st.showStress })} data-testid="story-stress"
+            className={`rounded-md border px-2 py-1 text-[11px] ${st.showStress ? "border-[#ff7a5c]/70 text-[#ffb09c]" : "border-line text-muted"}`}>ΔCFS {L(lang, "Gerilme", "Stress")}</button>
           <button type="button" onClick={() => st.set({ cinematic: !st.cinematic })}
             className={`rounded-md border px-2 py-1 text-[11px] ${st.cinematic ? "border-amber/60 text-amber" : "border-line text-muted"}`}>🎥 {L(lang, "Sinematik", "Cinematic")}</button>
           <button type="button" onClick={() => { if (!st.sound) unlockSound(); st.set({ sound: !st.sound }); }} data-testid="story-sound"
@@ -258,7 +260,8 @@ export function StoryInfo() {
       <Stat label={L(lang, "Önce / sonra", "Before / after")} value={`${fmtNum(meta.n_before, lang)} / ${fmtNum(meta.n_after, lang)}`} tone="measured" />
       <Stat label={L(lang, "Mc (sonra)", "Mc (after)")} value={meta.mc_after != null ? fmtNum(meta.mc_after, lang, 1) : "–"} tone="inferred" />
       <Stat label={L(lang, "Sabit derinlik payı", "Fixed-depth share")} value={`${Math.round((meta.fixed_depth_fraction ?? 0) * 100)} %`} tone="measured" />
-      {r && (
+      {meta.stress && <StressInfo meta={meta} lang={lang} />}
+      {r && !meta.stress && (
         <>
           <div className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">{L(lang, "Tahmini kırılma boyutu", "Estimated rupture size")}</div>
           <Stat label={L(lang, "Uzunluk × genişlik", "Length × width")} value={`${fmtNum(r.length_km, lang, 0)} × ${fmtNum(r.width_km, lang, 0)} km`} tone="inferred" />
@@ -308,6 +311,30 @@ export function StoryIntro() {
           className="shrink-0 rounded-full bg-amber px-4 py-2 text-[13px] font-semibold text-abyss hover:brightness-110 disabled:opacity-50">
           ▶ {loading ? L(lang, "yükleniyor…", "loading…") : L(lang, "Hikâyeyi başlat", "Start the story")}</button>
       </div>
+    </div>
+  );
+}
+
+function StressInfo({ meta, lang }: { meta: SequenceMeta; lang: "tr" | "en" }) {
+  const s = meta.stress!;
+  const m = s.model, v = s.validation;
+  const pct = (x: number | null | undefined) => (x == null ? "–" : `${Math.round(x * 100)} %`);
+  return (
+    <div data-testid="stress-info">
+      <div className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted">{L(lang, "Gerilme aktarımı (Coulomb, model)", "Stress transfer (Coulomb, model)")}</div>
+      <div className="my-1.5 h-2 rounded" style={{ background: "linear-gradient(90deg,#4d8cff,#9fb8ff 35%,transparent 50%,#ffb38a 65%,#ff3b30)" }} />
+      <div className="num flex justify-between text-[10px] text-muted"><span>−1 bar</span><span>{L(lang, "rahatlayan", "relaxed")} · {L(lang, "yüklenen", "loaded")}</span><span>+1 bar</span></div>
+      <Stat label={L(lang, "Kaynak modeli", "Source model")} value={<span className="text-[11px]">{m.method === "single_plane_wc94" ? L(lang, "tek düzlem (WC94)", "single plane (WC94)") : L(lang, `${m.n_patches} GEM fay parçası`, `${m.n_patches} GEM fault patches`)}</span>} tone="inferred" />
+      <Stat label={L(lang, "Toplam uzunluk / kayma", "Total length / slip")} value={`${fmtNum(m.total_length_km, lang, 0)} km / ${fmtNum(m.slip_m, lang, 1)} m`} tone="inferred" />
+      {v && (
+        <>
+          <Stat label={L(lang, "Artçılar pozitif bölgede", "Aftershocks in positive ΔCFS")} value={pct(v.fraction_positive)} tone="measured" />
+          <Stat label={L(lang, "Alanın pozitif payı", "Area that is positive")} value={pct(v.area_fraction_positive)} tone="inferred" />
+        </>
+      )}
+      <p className="text-[10.5px] leading-snug text-muted">{L(lang,
+        `Kırmızı bölgeler ve faylar bu depremle yüklendi (sonraki kırılma kolaylaştı), maviler rahatladı. Okada (1992) elastik yarı uzay; ${m.n_patches > 1 ? "artçıların yoğunlaştığı GEM fay izleri" : "Wells & Coppersmith boyutunda tek düzlem"}, düzgün kayma, μ' = 0,4. Harita ${10} km derinlikte, ana şokun mekanizmasıyla. Artçıların pozitif bölgeye düşme oranı alan payından büyükse model artçı dağılımını kısmen açıklıyor demektir. Bu bir olasılık göstergesidir; ne zaman deprem olacağını söylemez.`,
+        `Red regions and faults were loaded by this earthquake (brought closer to failure), blue were relaxed. Okada (1992) elastic half-space; ${m.n_patches > 1 ? "GEM traces where aftershocks cluster" : "one Wells & Coppersmith plane"}, uniform slip, μ' = 0.4. The map is at 10 km depth on the mainshock mechanism. If the share of aftershocks in positive ΔCFS exceeds the positive area share, the model partly explains where aftershocks went. This is a likelihood indicator; it does not say when an earthquake will happen.`)}</p>
     </div>
   );
 }

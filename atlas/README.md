@@ -39,7 +39,7 @@ seismic-atlas focal-mechanisms --min-mag 4.5      # optional: USGS moment-tensor
 # Geographic assets: Natural Earth outline, places, GEM faults, terrain tiles
 seismic-atlas build-assets
 
-pytest                       # 37 tests, including synthetic-geometry validation
+pytest                       # 39 tests, including synthetic-geometry validation
 seismic-atlas serve --port 8000
 ```
 
@@ -110,6 +110,15 @@ that produced it.
   Anatolia–Arabia 32.1°N 38.5°E 1.10°/Myr (Aktuğ et al. 2009). Arabia–Eurasia is the composition of the
   two. Aegean and Africa velocities are not modelled. Particles are accelerated (1 s = 1 Myr). Internal
   deformation near boundaries is ignored.
+* **Coulomb stress transfer (model).** Each story ships `{id}.stress.json`: ΔCFS = Δτ + μ'Δσn from an
+  Okada (1992) elastic half-space (pyrocko `okada_ext`), μ = λ = 30 GPa, μ' = 0.4. Sources are GEM fault
+  traces lit by ≥ 6 first-week aftershocks within 6 km (4 km patches), or a single WC94 plane aligned to the
+  nearest GEM trace when that covers < 40 % of the WC94 length. Slip is uniform, scaled to the summed moment
+  of first-week events with M ≥ Mmain − 1. The map is a 10 km-depth slice resolved on the main fault's
+  mechanism; GEM receiver faults are resolved on their own strike, dip and rake. As a check, the share of
+  later aftershocks (day 1–365, > 5 km from the source, M ≥ Mc, fixed depths excluded) in positive ΔCFS is
+  shown next to the share of map area that is positive. This is an indicator of where failure became easier,
+  not a forecast of time or size, and several sequences do not beat the area baseline.
 
 ## Scientific methodology
 

@@ -127,6 +127,9 @@ test("earthquake story replays a real sequence with mainshock wave fronts", asyn
   await page.evaluate(() => (window as any).__story.getState().set({ playing: false, u: 0.1 }));
   await expect(page.getByTestId("story-clock")).toContainText(/sn|s/);
   await expect(page.getByTestId("story-bar")).toContainText("P");
+  // Coulomb stress model: loaded map + validation shown after the mainshock (desktop side panel)
+  await page.waitForFunction(() => !!(window as any).__story.getState().stress?.map?.values?.length, null, { timeout: 30_000 });
+  if (!(page.viewportSize()!.width < 768)) await expect(page.getByTestId("stress-info")).toContainText("Coulomb");
   // replay advances when playing
   await page.evaluate(() => (window as any).__story.getState().set({ u: 2, playing: true }));
   await page.waitForFunction(() => (window as any).__story.getState().u > 2.2, null, { timeout: 30_000 });

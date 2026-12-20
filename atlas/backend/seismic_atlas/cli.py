@@ -201,6 +201,10 @@ def cmd_build_sequences(a):
     out = Path(a.out) / "sequences"
     out.mkdir(parents=True, exist_ok=True)
     df = load_catalog()
+    import base64
+    from .config import data_dir
+    from .forecast.stress_transfer import stress_products
+    faults = json.loads((data_dir() / "assets" / "faults.json").read_text())["faults"]
     index = []
     for spec in SEQUENCES:
         r = extract_sequence(df, spec)
@@ -211,6 +215,17 @@ def cmd_build_sequences(a):
         blob = pack_points(ev, {"total": len(ev), "sequence": spec.id},
                            extra={"dt_s": (ev["dt_s"].to_numpy(float), "<f4")})
         (out / f"{spec.id}.bin.gz").write_bytes(gzip.compress(blob, 6))
+        try:
+            st = stress_products(meta, ev, faults)
+            g = st["map"].pop("dcfs_bar")
+            # int8, asinh-compressed: v = S * sinh(q / 127 * asinh(VMAX / S))
+            S, VMAX = 0.05, 50.0
+            q = np.clip(np.round(127 * np.arcsinh(g / S) / np.arcsinh(VMAX / S)), -127, 127).astype(np.int8)
+            st["map"].update({"encoding": "int8 asinh", "scale_bar": S, "vmax_bar": VMAX, "data": base64.b64encode(q.tobytes()).decode()})
+            (out / f"{spec.id}.stress.json").write_text(_dumps(st, separators=(",", ":")))
+            meta["stress"] = {"model": st["model"], "validation": st["validation"], "receiver_mechanism": st["receiver_mechanism"]}
+        except Exception as e:  # pragma: no cover - keep the replay even if the stress model fails
+            log.warning("stress transfer for %s failed: %s", spec.id, e)
         index.append(meta)
         log.info("sequence %s: M%.1f, %d events (%d before, %d after)", spec.id, meta["mainshock"]["magnitude"],
                  meta["n_events"], meta["n_before"], meta["n_after"])
