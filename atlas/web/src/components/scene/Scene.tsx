@@ -1,0 +1,72 @@
+"use client";
+import { Canvas } from "@react-three/fiber";
+import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
+import { Suspense, useEffect, useState } from "react";
+import * as THREE from "three";
+import { useAtlas } from "@/lib/store";
+import CameraRig from "./CameraRig";
+import { DepthGrid, ScaleBars } from "./Guides";
+import { LabelOverlay, LabelProjector, useLabelItems } from "./Labels";
+import { Boundaries, Faults } from "./Lines";
+import Points from "./Points";
+import { Planes, Tubes, Volumes } from "./Structures";
+import Terrain from "./Terrain";
+import { PickPlane, SectionOverlay, ToolMarkers } from "./Tools";
+
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+
+export default function Scene() {
+  const layers = useAtlas((s) => s.layers);
+  const exag = useAtlas((s) => s.exaggeration);
+  const recon = useAtlas((s) => s.recon);
+  const [hq, setHq] = useState(true);
+  useEffect(() => {
+    const coarse = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 760;
+    setHq(!coarse);
+  }, []);
+  const gridDepth = Math.min(80, Math.max(30, Math.ceil(((recon?.meta?.grid?.nz ?? 20) * (recon?.meta?.grid?.dz ?? 2)) / 10) * 10));
+  const labels = useLabelItems(gridDepth);
+  return (
+    <>
+    <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
+      gl={{ antialias: true, preserveDrawingBuffer: true, localClippingEnabled: true, powerPreference: "high-performance" } as any}
+      onCreated={({ gl, scene, get }) => {
+        gl.localClippingEnabled = true; gl.setClearColor("#05080f");
+        (window as any).__atlasGL = { gl, scene, get camera() { return get().camera; } };
+      }}
+      onPointerMissed={() => useAtlas.getState().tool === "none" && useAtlas.getState().set({ selection: null })}>
+      <color attach="background" args={["#05080f"]} />
+      <fog attach="fog" args={["#05080f", 4000, 12000]} />
+      <ambientLight intensity={0.35} />
+      <hemisphereLight args={["#c9d6ff", "#1b1020", 0.55]} />
+      <directionalLight position={[-800, -1200, 1500]} intensity={1.25} />
+      <directionalLight position={[900, 600, -600]} intensity={0.35} color="#ffb070" />
+      <CameraRig />
+      <LabelProjector items={labels} />
+      <Suspense fallback={null}>
+        <group scale={[1, 1, exag]} name="model">
+          {layers.terrain && <Terrain />}
+          {layers.boundaries && <Boundaries />}
+          {layers.faults && <Faults />}
+          {layers.points && <Points />}
+          {layers.volumes && <Volumes />}
+          {layers.tubes && <Tubes />}
+          {layers.planes && <Planes />}
+          {layers.depthGrid && <DepthGrid maxDepth={gridDepth} />}
+          <ScaleBars />
+          <PickPlane />
+          <ToolMarkers />
+          <SectionOverlay depth={gridDepth} />
+        </group>
+      </Suspense>
+      {hq && (
+        <EffectComposer multisampling={4} enableNormalPass={false}>
+          <N8AO aoRadius={30} intensity={1.6} distanceFalloff={0.6} halfRes />
+          <Bloom mipmapBlur intensity={0.32} luminanceThreshold={0.78} luminanceSmoothing={0.2} />
+        </EffectComposer>
+      )}
+    </Canvas>
+    <LabelOverlay items={labels} />
+    </>
+  );
+}

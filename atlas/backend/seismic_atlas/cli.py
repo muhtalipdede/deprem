@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import logging
 import shutil
@@ -63,17 +64,19 @@ def cmd_build_assets(a):
 
 
 STATIC_RECONS = {
-    "national": {"region": None, "resolution_km": 4.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "marmara": {"region": "marmara", "resolution_km": 1.5, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "istanbul": {"region": "istanbul", "resolution_km": 1.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "naf": {"region": "naf", "resolution_km": 2.5, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "eaf": {"region": "eaf", "resolution_km": 2.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "kahramanmaras": {"region": "kahramanmaras", "resolution_km": 1.2, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "van": {"region": "van", "resolution_km": 1.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "aegean": {"region": "aegean", "resolution_km": 2.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "izmir": {"region": "izmir", "resolution_km": 1.0, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "eastern_anatolia": {"region": "eastern_anatolia", "resolution_km": 2.5, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
-    "mediterranean": {"region": "mediterranean", "resolution_km": 2.5, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": 8},
+    # National scale uses broader kernels on a coarser grid; regional reconstructions use narrower
+    # kernels on finer grids (the voxel budget is the same, the box is smaller).
+    "national": {"region": None, "resolution_km": 4.0, "kde": {"bandwidth_h_km": 8, "bandwidth_v_km": 4}},
+    "marmara": {"region": "marmara", "resolution_km": 1.5, "kde": {"bandwidth_h_km": 4, "bandwidth_v_km": 2.5}},
+    "istanbul": {"region": "istanbul", "resolution_km": 1.0, "kde": {"bandwidth_h_km": 3, "bandwidth_v_km": 2}},
+    "naf": {"region": "naf", "resolution_km": 2.0, "kde": {"bandwidth_h_km": 5, "bandwidth_v_km": 3}},
+    "eaf": {"region": "eaf", "resolution_km": 1.5, "kde": {"bandwidth_h_km": 4, "bandwidth_v_km": 2.5}},
+    "kahramanmaras": {"region": "kahramanmaras", "resolution_km": 1.0, "kde": {"bandwidth_h_km": 3, "bandwidth_v_km": 2}},
+    "van": {"region": "van", "resolution_km": 1.0, "kde": {"bandwidth_h_km": 3, "bandwidth_v_km": 2}},
+    "aegean": {"region": "aegean", "resolution_km": 1.5, "kde": {"bandwidth_h_km": 4, "bandwidth_v_km": 2.5}},
+    "izmir": {"region": "izmir", "resolution_km": 1.0, "kde": {"bandwidth_h_km": 3, "bandwidth_v_km": 2}},
+    "eastern_anatolia": {"region": "eastern_anatolia", "resolution_km": 2.0, "kde": {"bandwidth_h_km": 5, "bandwidth_v_km": 3}},
+    "mediterranean": {"region": "mediterranean", "resolution_km": 2.0, "kde": {"bandwidth_h_km": 5, "bandwidth_v_km": 3}},
 }
 
 
@@ -116,12 +119,16 @@ def cmd_build_static(a):
     names = a.recons.split(",") if a.recons else list(STATIC_RECONS)
     for name in names:
         spec = STATIC_RECONS[name]
-        req = ReconRequest.from_dict({**spec, "filter": {"start": a.start}})
+        req = ReconRequest.from_dict({**spec, "algorithms": ["isosurface", "tubes", "planes"], "bootstrap": a.bootstrap,
+                                      "filter": {"start": a.start}})
         log.info("reconstructing %s", name)
         res = run_reconstruction(df, req, key=name)
         d = out / "recon" / name
         d.mkdir(parents=True, exist_ok=True)
-        (d / "meshes.bin").write_bytes(pack_meshes(res.meshes, {"structures": res.structures}))
+        for old in d.glob("*.bin*"):
+            old.unlink()
+        # gzip-compressed binaries: the web client inflates them with DecompressionStream.
+        (d / "meshes.bin.gz").write_bytes(gzip.compress(pack_meshes(res.meshes, {"structures": res.structures}), 6))
         tubes = [{**t, "points": np.round(t["points"], 3).tolist(), "radii": np.round(t["radii"], 3).tolist()} for t in res.tubes]
         (d / "tubes.json").write_text(json.dumps(tubes, separators=(",", ":"), default=float))
         planes = [{**p, "polygon": np.round(p["polygon"], 3).tolist()} for p in res.planes]
@@ -134,7 +141,7 @@ def cmd_build_static(a):
             qb, qmeta = density_quantised(res)
             hb = json.dumps(qmeta).encode()
             hb += b" " * ((4 - len(hb) % 4) % 4)
-            (d / "density.bin").write_bytes(b"SAD1" + struct.pack("<I", len(hb)) + hb + qb)
+            (d / "density.bin.gz").write_bytes(gzip.compress(b"SAD1" + struct.pack("<I", len(hb)) + hb + qb, 6))
         recons[name] = {"region": spec["region"], "resolution_km": spec["resolution_km"],
                         "n_structures": len(res.structures), "n_tubes": len(res.tubes), "n_planes": len(res.planes),
                         "request": req.to_dict()}
@@ -182,6 +189,7 @@ def main(argv=None):
     s.add_argument("--start", default="2014-01-01")
     s.add_argument("--chunk", type=int, default=100_000)
     s.add_argument("--recons", default="")
+    s.add_argument("--bootstrap", type=int, default=8)
     s.set_defaults(fn=cmd_build_static)
     s = sub.add_parser("serve", help="run the API server")
     s.add_argument("--host", default="127.0.0.1")

@@ -1,5 +1,6 @@
 venv
-__pycache__# Seismic atlas
+__pycache__
+# Seismic atlas
 atlas/data/
 atlas/web/node_modules/
 atlas/web/.next/
@@ -8,3 +9,6 @@ atlas/web/test-results/
 atlas/web/playwright-report/
 *.egg-info/
 .pytest_cache/
+atlas/web/AGENTS.md
+atlas/web/tsconfig.tsbuildinfo
+atlas/web/next-env.d.ts

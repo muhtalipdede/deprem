@@ -1,0 +1,56 @@
+"use client";
+import { useEffect } from "react";
+import { bootstrap } from "@/lib/controller";
+import { useT } from "@/lib/i18n";
+import { useAtlas } from "@/lib/store";
+import ControlPanel from "./panels/ControlPanel";
+import { Disclaimer, ScaleHud } from "./panels/Hud";
+import InfoPanel from "./panels/InfoPanel";
+import SectionChart from "./panels/SectionChart";
+import Timeline from "./panels/Timeline";
+import TopBar from "./panels/TopBar";
+import Scene from "./scene/Scene";
+
+let started = false;
+
+export default function Atlas() {
+  const t = useT();
+  const panelOpen = useAtlas((s) => s.panelOpen);
+  const tool = useAtlas((s) => s.tool);
+  const set = useAtlas((s) => s.set);
+  useEffect(() => {
+    if (started) return;
+    started = true;
+    if (window.innerWidth < 768) set({ panelOpen: false });
+    (window as any).__atlas = useAtlas; // exposed for end-to-end tests and debugging
+    bootstrap().catch((e) => console.error("bootstrap failed", e));
+  }, [set]);
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-abyss text-ink">
+      <Scene />
+      <div className="pointer-events-none absolute inset-0 flex flex-col">
+        <TopBar />
+        <div className="relative flex min-h-0 flex-1">
+          <aside className={`pointer-events-auto absolute inset-y-0 left-0 z-20 w-[300px] max-w-[88vw] border-r border-line/70 bg-panel/92 backdrop-blur transition-transform md:static md:translate-x-0 ${panelOpen ? "translate-x-0" : "-translate-x-full"}`}>
+            <ControlPanel />
+          </aside>
+          <div className="relative min-w-0 flex-1">
+            {tool !== "none" && (
+              <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full border border-gold/50 bg-panel/90 px-3 py-1 text-[12px] text-gold">
+                {tool === "section" ? t("sectionHint") : t("customBoxHint")}</div>
+            )}
+            <div className="absolute right-3 top-3 hidden max-h-[calc(100%-24px)] w-[290px] lg:block pointer-events-auto"><InfoPanel /></div>
+            <div className="absolute bottom-3 left-3 right-3 flex flex-col gap-2 lg:right-[310px]">
+              <SectionChart />
+              <Timeline />
+              <div className="flex items-end justify-between gap-3">
+                <Disclaimer />
+                <ScaleHud />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
