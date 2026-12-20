@@ -36,7 +36,7 @@ export interface Recon {
   density: DensityField | null; serverKey?: string;
 }
 
-export interface Assets { boundaries: any; faults: any; places: any; terrain: Terrain | null }
+export interface Assets { boundaries: any; faults: any; places: any; plates?: any; terrain: Terrain | null }
 
 interface State {
   lang: Lang;
@@ -82,7 +82,7 @@ export const useAtlas = create<State>((set) => ({
   region: "turkiye", customBbox: null,
   recon: null, reconStatus: { state: "idle", progress: 0 },
   exaggeration: 5, meshOpacity: 0.92, terrainOpacity: 0.42, tubeRadius: 1, colorBy: "depth", minVisibleEvents: 15,
-  layers: { points: false, volumes: true, tubes: false, planes: false, faults: true, faultSurfaces: true, plates: true, terrain: true, labels: true, depthGrid: true, boundaries: true },
+  layers: { points: false, volumes: true, tubes: false, planes: false, faults: true, faultSurfaces: false, plates: true, terrain: true, labels: true, depthGrid: true, boundaries: true },
   cameraMode: "perspective", view: { name: "default", n: 0 }, focus: null,
   tool: "none", toolPts: [],
   section: null,

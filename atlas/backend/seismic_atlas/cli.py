@@ -71,6 +71,20 @@ def cmd_focal(a):
     print(f"attached {len(m)} focal mechanisms")
 
 
+def _plates():
+    from .catalog.http import CachedClient
+    from .geo.plates import build_plates
+    return build_plates(CachedClient())
+
+
+def cmd_build_plates(a):
+    from .config import data_dir
+    from .geo.assets import write_json
+    out = Path(a.out) if a.out else data_dir() / "assets"
+    write_json(_plates(), out / "plates.json")
+    print(f"plates written to {out}")
+
+
 def cmd_build_assets(a):
     from .config import data_dir
     from .geo.assets import build_boundaries, build_faults, build_places, build_terrain, write_json
@@ -78,6 +92,7 @@ def cmd_build_assets(a):
     write_json(build_boundaries(), out / "boundaries.json")
     write_json(build_places(), out / "places.json")
     write_json(build_faults(), out / "faults.json")
+    write_json(_plates(), out / "plates.json")
     (out / "terrain.bin").write_bytes(_pack_terrain(build_terrain(z=a.terrain_zoom, out_res_km=a.terrain_res)))
     print(f"assets written to {out}")
 
@@ -129,7 +144,7 @@ def cmd_build_static(a):
         chunks.append(name)
     assets = data_dir() / "assets"
     (out / "geo").mkdir(exist_ok=True)
-    for name in ("boundaries.json", "faults.json", "places.json", "terrain.bin"):
+    for name in ("boundaries.json", "faults.json", "places.json", "plates.json", "terrain.bin"):
         shutil.copy(assets / name, out / "geo" / name)
     rep = completeness_report(sel)
     state = load_state()
@@ -220,6 +235,9 @@ def main(argv=None):
     s.add_argument("--start")
     s.add_argument("--end")
     s.set_defaults(fn=cmd_sync)
+    s = sub.add_parser("build-plates", help="plate boundaries and GPS plate velocities")
+    s.add_argument("--out")
+    s.set_defaults(fn=cmd_build_plates)
     s = sub.add_parser("build-sequences", help="event extracts for the story (replay) mode")
     s.add_argument("--out", required=True)
     s.set_defaults(fn=cmd_build_sequences)

@@ -30,6 +30,7 @@ export default function Atlas() {
     if (window.innerWidth < 768) set({ panelOpen: false });
     (window as any).__atlas = useAtlas; // exposed for end-to-end tests and debugging
     (window as any).__story = useStory;
+    (window as any).__fly = useFly;
     bootstrap().catch((e) => console.error("bootstrap failed", e));
   }, [set]);
   return (

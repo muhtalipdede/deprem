@@ -78,7 +78,8 @@ export async function loadAssets(mode: "api" | "static") {
     fetchJSON(`${geo}/places${mode === "api" ? "" : ".json"}`),
     fetchBuf(`${geo}/terrain.bin`).catch(() => null),
   ]);
-  return { boundaries, faults, places, terrain: terrainBuf ? decodeTerrain(terrainBuf) : null };
+  const plates = await fetchJSON(`${BASE}/geo/plates.json`).catch(() => null);
+  return { boundaries, faults, places, plates, terrain: terrainBuf ? decodeTerrain(terrainBuf) : null };
 }
 
 export async function loadPrecomputed(name: string): Promise<Recon> {

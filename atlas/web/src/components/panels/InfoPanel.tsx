@@ -6,6 +6,8 @@ import { Stat } from "./ui";
 
 function Legend() {
   const t = useT();
+  const lang = useAtlas((s) => s.lang);
+  const layers = useAtlas((s) => s.layers);
   const grad = `linear-gradient(90deg, ${DEPTH_STOPS.filter(([d]) => d <= 70).map(([d, c]) => `${c} ${(d / 70) * 100}%`).join(",")})`;
   return (
     <div>
@@ -18,6 +20,20 @@ function Legend() {
         <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-muted" />{t("visual")}</span>
         <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 bg-fault" />{t("faults")}</span>
       </div>
+      {layers.faultSurfaces && (
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-muted">
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-[#4fd8ff]" />{lang === "tr" ? "doğrultu atımlı" : "strike-slip"}</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-[#5dffa8]" />{lang === "tr" ? "normal" : "normal"}</span>
+          <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-[#ff5fd2]" />{lang === "tr" ? "ters/bindirme" : "reverse/thrust"}</span>
+        </div>
+      )}
+      {layers.plates && (
+        <p className="mt-2 text-[10.5px] leading-snug text-muted" data-testid="plates-legend">
+          <span className="text-[#d38bff]">━</span> {lang === "tr"
+            ? "Plaka sınırları (Bird 2003). Oklar ve akan çizgiler Avrasya sabit kabul edilerek GPS Euler vektörlerinden (Aktuğ vd. 2009) hesaplanan rijit plaka hızlarıdır. Akış hızlandırılmıştır: 1 sn = 1 milyon yıl."
+            : "Plate boundaries (Bird 2003). Arrows and streaks are rigid-plate velocities from GPS Euler vectors (Aktuğ et al. 2009), Eurasia fixed. Flow is accelerated: 1 s = 1 Myr."}
+        </p>
+      )}
     </div>
   );
 }

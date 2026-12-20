@@ -13,6 +13,7 @@ import { Planes, Tubes, Volumes } from "./Structures";
 import Terrain from "./Terrain";
 import FaultSurfaces from "./FaultSurfaces";
 import FlyCamera from "./FlyCamera";
+import Plates, { plateLabelItems } from "./Plates";
 import StoryScene, { storyLabelItems } from "./Story";
 import { useStory } from "@/lib/story";
 import { useFly } from "@/lib/fly";
@@ -34,7 +35,10 @@ export default function Scene() {
   const story = useStory((s) => s.active);
   const fly = useFly((s) => s.active);
   const lang = useAtlas((s) => s.lang);
-  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang)], [baseLabels, story, lang]);
+  const platesData = useAtlas((s) => s.assets.plates);
+  const showPlates = layers.plates && !story && !fly;
+  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang), ...(showPlates ? plateLabelItems(platesData, lang) : [])],
+    [baseLabels, story, lang, showPlates, platesData]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -58,6 +62,7 @@ export default function Scene() {
           {layers.terrain && <Terrain />}
           {layers.boundaries && <Boundaries />}
           {layers.faults && <Faults />}
+          {showPlates && <Plates />}
           {layers.faultSurfaces && <FaultSurfaces opacity={story ? 0.4 : fly ? 0.45 : 0.6} />}
           {!story && layers.points && <Points />}
           {!story && layers.volumes && <Volumes />}

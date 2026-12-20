@@ -108,3 +108,36 @@ test("mobile layout: panel is a drawer", async ({ page, isMobile }) => {
   await expect(panel).toBeInViewport();
   await page.screenshot({ path: "test-results/mobile.png" });
 });
+
+test("earthquake story replays a real sequence with mainshock wave fronts", async ({ page }) => {
+  const errors = await ready(page);
+  await page.getByTestId("stories-open").click();
+  await expect(page.getByTestId("story-gallery")).toBeVisible();
+  await page.getByTestId("story-kahramanmaras-2023").click();
+  await expect(page.getByTestId("story-bar")).toBeVisible();
+  await page.waitForFunction(() => (window as any).__story.getState().data?.n > 10_000, null, { timeout: 60_000 });
+  expect(await state(page, "s.exaggeration")).toBe(2); // story mode avoids stretching deep events
+  const meta = await page.evaluate(() => (window as any).__story.getState().active.mainshock);
+  expect(meta.magnitude).toBeGreaterThanOrEqual(7.5); // the largest catalogued event, not a typed-in value
+  await page.evaluate(() => (window as any).__story.getState().set({ playing: false, u: 0.1 }));
+  await expect(page.getByTestId("story-clock")).toContainText(/sn|s/);
+  await expect(page.getByTestId("story-bar")).toContainText("P");
+  // replay advances when playing
+  await page.evaluate(() => (window as any).__story.getState().set({ u: 2, playing: true }));
+  await page.waitForFunction(() => (window as any).__story.getState().u > 2.2, null, { timeout: 30_000 });
+  await page.getByTestId("story-close").click();
+  await expect(page.getByTestId("story-bar")).toHaveCount(0);
+  expect(await state(page, "s.exaggeration")).toBe(5);
+  expect(errors).toEqual([]);
+});
+
+test("fault fly-through moves along the North Anatolian Fault; plate legend shown", async ({ page }) => {
+  const errors = await ready(page);
+  await expect(page.getByTestId("plates-legend")).toBeAttached();
+  await page.getByTestId("fly-select").selectOption("naf");
+  await expect(page.getByTestId("fly-bar")).toBeVisible();
+  await page.waitForFunction(() => (window as any).__fly?.getState().s > 20, null, { timeout: 30_000 });
+  await page.getByTestId("fly-close").click();
+  await expect(page.getByTestId("fly-bar")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

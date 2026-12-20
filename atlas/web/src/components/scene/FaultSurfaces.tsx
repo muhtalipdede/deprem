@@ -49,6 +49,8 @@ export function buildFaultSurfaces(faults: any[]) {
   const idx: number[] = [];
   const c = new THREE.Color();
   for (const f of faults) {
+    // subduction interfaces (Hellenic, Cyprus arcs) are shallow-dipping megathrusts hundreds of km wide; drawn as traces only
+    if ((f.slip_type ?? "").startsWith("Subduction")) continue;
     const dip = f.dip ?? 90, up = f.upper_seis_depth_km ?? 0, lo = f.lower_seis_depth_km ?? 15;
     if (!(lo > up)) continue;
     const h = (lo - up) / Math.tan(THREE.MathUtils.degToRad(Math.min(Math.max(dip, 10), 90)));

@@ -39,7 +39,7 @@ seismic-atlas focal-mechanisms --min-mag 4.5      # optional: USGS moment-tensor
 # Geographic assets: Natural Earth outline, places, GEM faults, terrain tiles
 seismic-atlas build-assets
 
-pytest                       # 33 tests, including synthetic-geometry validation
+pytest                       # 37 tests, including synthetic-geometry validation
 seismic-atlas serve --port 8000
 ```
 
@@ -89,6 +89,27 @@ daily/weekly/monthly/yearly/custom steps in cumulative or sliding-window mode.
 Clicking a structure shows its supporting event count, fixed-depth share, depth range, volume,
 unsupported-volume fraction, bootstrap stability, the half-bandwidth bridge test and the parameters
 that produced it.
+
+## Experience modes
+
+* **Earthquake stories** (`seismic-atlas build-sequences --out web/public/data`). Eight sequences (1999 İzmit,
+  1999 Düzce, 2011 Van, 2020 Elazığ, 2020 İzmir, 2023 Kahramanmaraş, 2025 Silivri, 2025 Sındırgı). The
+  mainshock is the largest catalogued event within ±2 days and 120 km of a nominal date and place. Events
+  within 365 days before and after, and within 1.5 × the Wells & Coppersmith (1994) rupture length (at least
+  60 km), are replayed in log-time, u = sign(t)·log10(|t|/60 s + 1). Event size follows magnitude and colour
+  follows depth. The mainshock's P/S fronts use homogeneous Vp = 6.0 and Vs = 3.5 km/s (simplified). Other
+  shells and rings are labelled as visual emphasis. The rupture sheet combines a WC94 length and width with
+  a strike from the first-week aftershock principal axis, and is marked as inferred. The Omori chart shows
+  measured counts above the sequence Mc. Story mode uses ×2 vertical exaggeration. Sonification is optional.
+* **Fault surfaces and fly-through.** GEM traces are extended down-dip using the dip and seismogenic
+  depths that GEM reports (right-hand rule). Subduction interfaces stay as traces. Moving stripes follow the
+  GEM rake, at a speed scaled from the net slip rate. The fly-through camera follows an approximate route
+  through towns on the NAF or EAF zone. This route is not a fault trace.
+* **Plate motion** (`seismic-atlas build-plates`). PB2002 boundaries come from Bird (2003). Rigid-plate
+  velocities, with Eurasia fixed, come from GPS Euler vectors: Anatolia–Eurasia 31.7°N 31.8°E 1.45°/Myr and
+  Anatolia–Arabia 32.1°N 38.5°E 1.10°/Myr (Aktuğ et al. 2009). Arabia–Eurasia is the composition of the
+  two. Aegean and Africa velocities are not modelled. Particles are accelerated (1 s = 1 Myr). Internal
+  deformation near boundaries is ignored.
 
 ## Scientific methodology
 
