@@ -3,7 +3,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // The app ships the static export of atlas/web (catalogue, faults, sequences,
 // forecast — all under out/data), so it works fully offline.
 const config: CapacitorConfig = {
-  appId: "com.muhtalipdede.depremAtlas",
+  appId: "com.muhtalipdede.depremanalizi",
   appName: "Deprem Analizi",
   webDir: "../web/out",
   backgroundColor: "#05080f",

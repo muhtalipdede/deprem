@@ -1,4 +1,4 @@
-package com.muhtalipdede.depremAtlas;
+package com.muhtalipdede.depremanalizi;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

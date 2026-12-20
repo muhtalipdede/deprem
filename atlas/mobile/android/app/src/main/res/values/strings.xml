@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Deprem Analizi</string>
     <string name="title_activity_main">Deprem Analizi</string>
-    <string name="package_name">com.muhtalipdede.depremAtlas</string>
-    <string name="custom_url_scheme">com.muhtalipdede.depremAtlas</string>
+    <string name="package_name">com.muhtalipdede.depremanalizi</string>
+    <string name="custom_url_scheme">com.muhtalipdede.depremanalizi</string>
 </resources>

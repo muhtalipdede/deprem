@@ -27,7 +27,7 @@ Web tarafında her değişiklikten sonra `npm run build` yeterli; yerel projeler
 
 ## Notlar
 
-- Uygulama kimliği: `com.muhtalipdede.depremAtlas`, adı: **Deprem Analizi** (`capacitor.config.ts`).
+- Uygulama kimliği: `com.muhtalipdede.depremanalizi`, adı: **Deprem Analizi** (`capacitor.config.ts`).
 - İkon ve açılış ekranı `assets/` içindeki PNG'lerden üretilir (`web/app/icon.svg` ile aynı çizim).
   Değiştirince `npm run assets` çalıştır.
 - `android/app/src/main/assets/public` ve `ios/App/App/public` git'e girmez; `cap sync` her seferinde
