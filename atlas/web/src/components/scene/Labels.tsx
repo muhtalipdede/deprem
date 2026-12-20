@@ -4,11 +4,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { fmtNum } from "@/lib/i18n";
+import { useStory } from "@/lib/story";
 import { useAtlas } from "@/lib/store";
 import { useExtent } from "./Guides";
 import { terrainHeightKm } from "./Terrain";
 
-export interface LabelItem { id: string; x: number; y: number; z: number; text: string; cls?: string; dx?: number; dy?: number }
+export interface LabelItem { id: string; x: number; y: number; z: number; text: string; cls?: string; dx?: number; dy?: number; uMin?: number }
 
 const nodes = new Map<string, HTMLDivElement>();
 
@@ -53,9 +54,11 @@ export function LabelProjector({ items }: { items: LabelItem[] }) {
   const exag = useAtlas((s) => s.exaggeration);
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
+    const su = useStory.getState().u;
     for (const it of items) {
       const el = nodes.get(it.id);
       if (!el) continue;
+      if (it.uMin != null && su < it.uMin) { el.style.display = "none"; continue; }
       v.set(it.x, it.y, it.z * exag).project(camera);
       if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = "none"; continue; }
       el.style.display = "";
@@ -72,7 +75,7 @@ export function LabelOverlay({ items }: { items: LabelItem[] }) {
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       {items.map((it) => (
         <div key={it.id} ref={(el) => { if (el) nodes.set(it.id, el); else nodes.delete(it.id); }}
-          className={`label-tag absolute left-0 top-0 ${it.cls?.includes("major") ? "major" : ""} ${it.cls?.includes("depth") ? "num !text-[#7f93b3]" : ""} ${it.cls?.includes("scale") ? "num" : ""}`}
+          className={`label-tag absolute left-0 top-0 ${it.cls?.includes("major") ? "major" : ""} ${it.cls?.includes("depth") ? "num !text-[#7f93b3]" : ""} ${it.cls?.includes("scale") ? "num" : ""} ${it.cls?.includes("story") ? "num story" : ""}`}
           style={{ display: "none" }}>
           {it.cls?.includes("place") && <span style={{ display: "inline-block", width: 4, height: 4, borderRadius: 2, background: "#dfe7f3", marginRight: 4, verticalAlign: "middle" }} />}
           {it.text}

@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/lib/i18n";
 import { useAtlas, type ViewName } from "@/lib/store";
+import { useStory } from "@/lib/story";
 
 export default function TopBar() {
   const t = useT();
@@ -26,6 +27,9 @@ export default function TopBar() {
           {s.cameraMode === "perspective" ? t("perspective") : t("orthographic")}</button>
       </nav>
       <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={() => useStory.getState().set({ galleryOpen: true })} data-testid="stories-open"
+          className="rounded-md bg-gradient-to-r from-amber to-[#ff7a1a] px-2.5 py-1 text-[11.5px] font-semibold text-abyss shadow-[0_0_14px_rgba(255,160,60,.35)] hover:brightness-110">
+          ✦ {s.lang === "tr" ? "Deprem Hikâyeleri" : "Earthquake Stories"}</button>
         <button type="button" onClick={() => s.setTimeline({ enabled: !s.timeline.enabled, playing: false })} data-testid="timeline-toggle"
           className={`rounded-md border px-2 py-1 text-[11.5px] ${s.timeline.enabled ? "border-amber/60 text-amber" : "border-line text-ink/80 hover:text-ink"}`}>⏱ {t("timeline")}</button>
         <span className={`hidden rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wider sm:inline ${s.mode === "api" ? "bg-emerald-900/50 text-emerald-300" : "bg-panel-2 text-muted"}`}>

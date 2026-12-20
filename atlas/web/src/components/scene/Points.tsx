@@ -1,6 +1,6 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { depthLUT } from "@/lib/colors";
 import { dateToDays, useAtlas } from "@/lib/store";
@@ -46,7 +46,6 @@ export default function Points() {
   const filters = useAtlas((s) => s.filters);
   const timeline = useAtlas((s) => s.timeline);
   const gl = useThree((s) => s.gl);
-  const ref = useRef<THREE.ShaderMaterial>(null);
   const geom = useMemo(() => {
     if (!pts) return null;
     const g = new THREE.BufferGeometry();
@@ -64,7 +63,10 @@ export default function Points() {
     uHideFixed: { value: 0 }, uSize: { value: 2.0 }, uPixelRatio: { value: 1 }, uLUT: { value: depthLUT() }, uOpacity: { value: 0.85 },
     uFadeDays: { value: 0 },
   }), []);
+  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true,
+    depthWrite: false, clipping: true }), [uniforms]);
   useEffect(() => () => geom?.dispose(), [geom]);
+  useEffect(() => () => mat.dispose(), [mat]);
   useFrame(() => {
     const u = uniforms;
     u.uPixelRatio.value = gl.getPixelRatio();
@@ -82,9 +84,6 @@ export default function Points() {
   });
   if (!geom) return null;
   return (
-    <points geometry={geom} frustumCulled={false} renderOrder={5} name="hypocentres">
-      <shaderMaterial ref={ref} vertexShader={vert} fragmentShader={frag} uniforms={uniforms} transparent depthWrite={false}
-        clipping />
-    </points>
+    <points geometry={geom} material={mat} frustumCulled={false} renderOrder={5} name="hypocentres" />
   );
 }

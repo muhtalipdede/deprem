@@ -1,7 +1,7 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
 import { Bloom, EffectComposer, N8AO } from "@react-three/postprocessing";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { useAtlas } from "@/lib/store";
 import CameraRig from "./CameraRig";
@@ -11,6 +11,8 @@ import { Boundaries, Faults } from "./Lines";
 import Points from "./Points";
 import { Planes, Tubes, Volumes } from "./Structures";
 import Terrain from "./Terrain";
+import StoryScene, { storyLabelItems } from "./Story";
+import { useStory } from "@/lib/story";
 import { PickPlane, SectionOverlay, ToolMarkers } from "./Tools";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -25,7 +27,10 @@ export default function Scene() {
     setHq(!coarse);
   }, []);
   const gridDepth = Math.min(80, Math.max(30, Math.ceil(((recon?.meta?.grid?.nz ?? 20) * (recon?.meta?.grid?.dz ?? 2)) / 10) * 10));
-  const labels = useLabelItems(gridDepth);
+  const baseLabels = useLabelItems(gridDepth);
+  const story = useStory((s) => s.active);
+  const lang = useAtlas((s) => s.lang);
+  const labels = useMemo(() => [...baseLabels, ...storyLabelItems(story, lang)], [baseLabels, story, lang]);
   return (
     <>
     <Canvas className="!absolute inset-0" dpr={[1, hq ? 2 : 1.5]} shadows={false}
@@ -48,10 +53,11 @@ export default function Scene() {
           {layers.terrain && <Terrain />}
           {layers.boundaries && <Boundaries />}
           {layers.faults && <Faults />}
-          {layers.points && <Points />}
-          {layers.volumes && <Volumes />}
-          {layers.tubes && <Tubes />}
-          {layers.planes && <Planes />}
+          {!story && layers.points && <Points />}
+          {!story && layers.volumes && <Volumes />}
+          {!story && layers.tubes && <Tubes />}
+          {!story && layers.planes && <Planes />}
+          {story && <StoryScene />}
           {layers.depthGrid && <DepthGrid maxDepth={gridDepth} />}
           <ScaleBars />
           <PickPlane />

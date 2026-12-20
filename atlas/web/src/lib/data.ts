@@ -5,7 +5,7 @@ import type { Filters, Recon, ReconParams } from "./store";
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || "") + "/data";
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "";
 
-async function fetchBuf(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+export async function fetchBuf(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   if (url.endsWith(".gz")) {

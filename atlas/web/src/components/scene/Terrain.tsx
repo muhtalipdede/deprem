@@ -1,4 +1,5 @@
 "use client";
+import { useStory } from "@/lib/story";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { useAtlas } from "@/lib/store";
@@ -11,7 +12,9 @@ export function terrainHeightKm(t: NonNullable<ReturnType<typeof useAtlas.getSta
 
 export default function Terrain() {
   const terrain = useAtlas((s) => s.assets.terrain);
-  const opacity = useAtlas((s) => s.terrainOpacity);
+  const baseOpacity = useAtlas((s) => s.terrainOpacity);
+  const story = useStory((s) => !!s.active);
+  const opacity = story ? Math.min(baseOpacity, 0.3) : baseOpacity;
   const geom = useMemo(() => {
     if (!terrain) return null;
     const { nx, ny, x0, y0, dx, heights } = terrain;

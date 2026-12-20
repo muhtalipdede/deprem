@@ -14,7 +14,7 @@ from ..geo.projection import to_xy
 MAGIC = b"SAP1"
 
 
-def pack_points(df: pd.DataFrame, meta: dict | None = None) -> bytes:
+def pack_points(df: pd.DataFrame, meta: dict | None = None, extra: dict | None = None) -> bytes:
     x, y = to_xy(df["longitude"].to_numpy(), df["latitude"].to_numpy())
     cols = {
         "x": (x, "<f4"), "y": (y, "<f4"), "z": (-df["depth_km"].to_numpy(float), "<f4"),
@@ -23,6 +23,7 @@ def pack_points(df: pd.DataFrame, meta: dict | None = None) -> bytes:
         "lon": (df["longitude"].to_numpy(float), "<f4"), "lat": (df["latitude"].to_numpy(float), "<f4"),
         "flags": (df["depth_fixed"].to_numpy(bool).astype(np.uint8), "u1"),
         "src": (df["source"].map(SOURCE_CODES).fillna(255).to_numpy(np.uint8), "u1"),
+        **(extra or {}),
     }
     blobs, entries, off = [], [], 0
     for name, (arr, dt) in cols.items():

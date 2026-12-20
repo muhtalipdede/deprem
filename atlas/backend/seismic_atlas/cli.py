@@ -177,6 +177,32 @@ def cmd_build_static(a):
     print(f"static data written to {out} ({len(sel)} events, {len(recons)} reconstructions)")
 
 
+def cmd_build_sequences(a):
+    """Write per-sequence event extracts for the story (replay) mode."""
+    from .api.points import pack_points
+    from .catalog.store import load_catalog
+    from .story.sequences import SEQUENCES, extract_sequence
+
+    out = Path(a.out) / "sequences"
+    out.mkdir(parents=True, exist_ok=True)
+    df = load_catalog()
+    index = []
+    for spec in SEQUENCES:
+        r = extract_sequence(df, spec)
+        if r is None:
+            log.warning("sequence %s: no mainshock found in the catalogue", spec.id)
+            continue
+        meta, ev = r
+        blob = pack_points(ev, {"total": len(ev), "sequence": spec.id},
+                           extra={"dt_s": (ev["dt_s"].to_numpy(float), "<f4")})
+        (out / f"{spec.id}.bin.gz").write_bytes(gzip.compress(blob, 6))
+        index.append(meta)
+        log.info("sequence %s: M%.1f, %d events (%d before, %d after)", spec.id, meta["mainshock"]["magnitude"],
+                 meta["n_events"], meta["n_before"], meta["n_after"])
+    (out / "index.json").write_text(_dumps({"sequences": index, "note": "Replays of catalogued events. Not a forecast."}))
+    print(f"{len(index)} sequences written to {out}")
+
+
 def cmd_serve(a):
     import uvicorn
     uvicorn.run("seismic_atlas.api.app:app", host=a.host, port=a.port, reload=False)
@@ -194,6 +220,9 @@ def main(argv=None):
     s.add_argument("--start")
     s.add_argument("--end")
     s.set_defaults(fn=cmd_sync)
+    s = sub.add_parser("build-sequences", help="event extracts for the story (replay) mode")
+    s.add_argument("--out", required=True)
+    s.set_defaults(fn=cmd_build_sequences)
     s = sub.add_parser("focal-mechanisms", help="attach USGS moment-tensor nodal planes")
     s.add_argument("--start", default="2000-01-01")
     s.add_argument("--min-mag", type=float, default=4.5)
