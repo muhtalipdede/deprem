@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copy to ~/Library/LaunchAgents/, replace REPO with the repository path, then:
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/tr.deprem.daily-clip.plist
+     A run missed while the Mac sleeps starts when it wakes. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>tr.deprem.daily-clip</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>REPO/atlas/web/scripts/daily-clip.sh</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>/tmp/deprem-daily-clip.log</string>
+  <key>StandardErrorPath</key><string>/tmp/deprem-daily-clip.log</string>
+</dict>
+</plist>

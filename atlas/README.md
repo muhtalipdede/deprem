@@ -158,6 +158,28 @@ that produced it.
   P(≥1 M≥6) ≈ 53 % and P(≥1 M≥7) ≈ 15 % in 35.8–42.2°N, 26–45°E. Regional (75 km) values are a few percent.
   These are probabilities, not predictions.
 
+## Daily X video (last 24 hours)
+
+`/clip` is a 16:9 page that replays the last 24 hours of the live feed (USGS + EMSC, M≥2.5) in 10 seconds:
+events pop in in time order with a ring sized by magnitude and coloured by depth, with a running clock,
+a tally and the largest event. `scripts/daily-clip.mjs` films it frame by frame (`?render=1`, the page
+renders only when asked, so the video does not depend on machine speed) into a 1920×1080 H.264 MP4
+and, with `--post`, uploads it to X (API v2 media upload + `POST /2/tweets`, OAuth 1.0a user context).
+
+```bash
+cd atlas/web
+STATIC_EXPORT=1 npx next build
+node scripts/daily-clip.mjs --serve out --out clips            # video + post text only
+node scripts/daily-clip.mjs --serve out --stills 1,5,9.5       # a few frames to check the look
+X_API_KEY=… X_API_SECRET=… X_ACCESS_TOKEN=… X_ACCESS_SECRET=… node scripts/daily-clip.mjs --serve out --post
+```
+
+Daily schedule on a Mac: put the four keys in `~/.config/deprem-x/env` (chmod 600), copy
+`scripts/tr.deprem.daily-clip.plist` to `~/Library/LaunchAgents/` with `REPO` replaced, and load it with
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/tr.deprem.daily-clip.plist` (21:00 local time;
+a run missed during sleep starts on wake). Needs `ffmpeg` and Playwright's Chromium
+(`npx playwright install chromium`).
+
 ## Scientific methodology
 
 ### Coordinates
