@@ -19,6 +19,18 @@ Rate of aftershocks with magnitude >= M at time t (days) after a mainshock of ma
 Short-term incompleteness: right after a large mainshock small events are missing; we only count
 events after t_min = 10^((Mm - 4.5 - Mc) / 0.75) days (Helmstetter et al. 2006), at least 0.01 day.
 
+Small aftershocks in the update: the generic model (p, c, prior) is fitted on M >= 4, but the
+sequence-specific update also counts M >= 3 aftershocks, with the time-dependent completeness
+Mc(t) = max(3, Mm - 4.5 - 0.75 log10 t). M >= 3 counts are converted to the M >= 4 productivity with
+the ratio N(>=3)/N(>=4) = 10^b_low measured in the 30 most recent sequences since 2000 (where M3 is
+complete), and enter the posterior at half weight (small aftershocks cluster around each other, so they
+are less independent than the Poisson model assumes). Why: a sequence with no M >= 4 for a day or two
+used to drop to the bottom of the prior even when it was producing plenty of M3s (Van M5.7,
+19 Dec 2026: 7-day P(M >= 5) fell from ~25 % to ~1 % in 39 hours, then an M5.3 came). In the
+pseudo-prospective test the update with M >= 3 improves the log score, most in quiet sequences.
+Guard: for mainshocks M >= 6.5, and for any sequence within 300 km and one year after an M >= 6.5,
+the catalog misses many M3s for weeks (e.g. 2023 after Kahramanmaraş), so there only M >= 4 is counted.
+
 Pseudo-prospective test: each sequence is forecast with parameters fitted only on sequences whose
 mainshock came before it. Forecasts are made 1 day and 7 days after the mainshock for the following
 7 days and compared with what happened. These are probabilities, not predictions.
@@ -35,6 +47,12 @@ from .seismic_gaps import srl_km
 
 DAY = 86400.0
 MC = 4.0            # completeness used for counting aftershocks (conservative over 1990-2026; b stable above it)
+MC_LOW = 3.0        # small aftershocks also used in the sequence update (complete since ~2000)
+LOW_WEIGHT = 0.5    # weight of the M >= MC_LOW counts in the posterior
+LOW_FROM_YEAR = 2000
+LOW_WINDOW = 30     # recent sequences used for the M3/M4 ratio
+T_FLOOR = 0.01      # days; nothing is counted in the first ~15 minutes
+OVERLOAD_MAG, OVERLOAD_KM, OVERLOAD_DAYS = 6.5, 300.0, 365.0  # where M3 counts are not trusted
 MAIN_MIN = 5.0      # mainshocks used for calibration
 FIT_DAYS = 30.0     # aftershocks counted for the fit
 BOX = (35.5, 42.5, 25.5, 45.5)
@@ -58,7 +76,7 @@ def omori_int(t1, t2, p: float, c: float):
 
 
 def find_sequences(df: pd.DataFrame, mmin: float = MAIN_MIN, start: str = "1990-01-01",
-                   days: float = FIT_DAYS, mc: float = MC) -> list[dict]:
+                   days: float = FIT_DAYS, mc: float = MC_LOW) -> list[dict]:
     """Mainshocks M >= mmin with no larger (or equal) event within 30 days before them in their zone,
     and the M >= mc events that followed within `days` and one rupture length."""
     d = df[(df["time"] >= pd.Timestamp(start, tz="UTC")) & df["magnitude"].notna()].copy()
@@ -68,6 +86,7 @@ def find_sequences(df: pd.DataFrame, mmin: float = MAIN_MIN, start: str = "1990-
     t = (d["time"] - pd.Timestamp("1970-01-01", tz="UTC")).dt.total_seconds().to_numpy() / DAY
     m = d["magnitude"].to_numpy(float)
     big = np.where(m >= mmin)[0]
+    huge = np.where(m >= OVERLOAD_MAG)[0]
     seqs = []
     for i in big:
         r = radius_km(m[i])
@@ -84,8 +103,46 @@ def find_sequences(df: pd.DataFrame, mmin: float = MAIN_MIN, start: str = "1990-
             "id": str(d.at[i, "event_id"]), "time": d.at[i, "time"], "t0": float(t[i]),
             "lat": float(d.at[i, "latitude"]), "lon": float(d.at[i, "longitude"]), "mag": float(m[i]),
             "radius_km": r, "tt": t[sel] - t[i], "mm": m[sel],
+            "overload": bool(m[i] >= OVERLOAD_MAG or (
+                (t[huge] < t[i]) & (t[huge] >= t[i] - OVERLOAD_DAYS)
+                & (np.hypot(x[huge] - x[i], y[huge] - y[i]) <= OVERLOAD_KM)).any()),
         })
     return seqs
+
+
+def mc_t(mm: float, t, base: float = MC_LOW):
+    """Time-dependent completeness after a mainshock (Helmstetter et al. 2006), not below `base`."""
+    return np.maximum(base, mm - 4.5 - 0.75 * np.log10(np.maximum(np.asarray(t, float), 1e-6)))
+
+
+def low_exposure(params: dict, mm: float, T: float, base: float = MC_LOW) -> float:
+    """Integral over [T_FLOOR, T] of the expected rate of counted events (M >= Mc(t)) per unit M>=4
+    productivity: 10^(b (Mm - 4)) * N(>=Mc(t))/N(>=4) * (t + c)^-p."""
+    if T <= T_FLOOR:
+        return 0.0
+    g = np.geomspace(T_FLOOR, T, 400)
+    m = mc_t(mm, g, base)
+    ratio = np.where(m < MC, 10 ** (params["b_low"] * (MC - m)), 10 ** (-params["b"] * (m - MC)))
+    y = 10 ** (params["b"] * (mm - MC)) * ratio * (g + params["c"]) ** -params["p"]
+    return float(np.sum((y[1:] + y[:-1]) * np.diff(g)) / 2)
+
+
+def low_count(mm: float, tt: np.ndarray, mags: np.ndarray, T: float, base: float = MC_LOW) -> int:
+    tt, mags = np.asarray(tt, float), np.asarray(mags, float)
+    return int(((tt >= T_FLOOR) & (tt <= T) & (mags >= mc_t(mm, tt, base) - 1e-9)).sum())
+
+
+def fit_b_low(seqs: list[dict], base: float = MC_LOW) -> float | None:
+    """log10 N(>=3)/N(>=4) among aftershocks of the most recent sequences where M3 is complete."""
+    rec = [s for s in sorted(seqs, key=lambda q: q["t0"]) if s["time"].year >= LOW_FROM_YEAR][-LOW_WINDOW:]
+    if len(rec) < 10:
+        return None
+    n3 = n4 = 0
+    for s in rec:
+        w = (s["tt"] >= t_min(s["mag"], base)) & (s["tt"] <= FIT_DAYS)
+        n3 += int((w & (s["mm"] >= base)).sum())
+        n4 += int((w & (s["mm"] >= MC)).sum())
+    return float(np.log10(n3 / n4)) if n3 and n4 else None
 
 
 def b_mle(mags: np.ndarray, mc: float = MC, dm: float = 0.1) -> float:
@@ -137,8 +194,16 @@ def fit_generic(seqs: list[dict], b: float, mc: float = MC, days: float = FIT_DA
             "mc": mc, "n_sequences": len(seqs), "nll": float(best.fun)}
 
 
-def posterior(params: dict, mm: float, tt_obs: np.ndarray, mags_obs: np.ndarray, T: float) -> tuple[float, float]:
-    """Gamma posterior (alpha, beta) of the productivity after observing the sequence up to T days."""
+def posterior(params: dict, mm: float, tt_obs: np.ndarray, mags_obs: np.ndarray, T: float,
+              use_low: bool = True) -> tuple[float, float]:
+    """Gamma posterior (alpha, beta) of the productivity after observing the sequence up to T days.
+    With params["b_low"] the update counts M >= 3 (time-dependent completeness) at weight `w_low`;
+    otherwise (or with use_low=False, see the overload guard) only M >= mc after t_min."""
+    if use_low and params.get("b_low") is not None:
+        w = params.get("w_low", LOW_WEIGHT)
+        n = low_count(mm, tt_obs, mags_obs, T, params.get("mc_low", MC_LOW))
+        E = low_exposure(params, mm, T, params.get("mc_low", MC_LOW))
+        return params["alpha0"] + w * n, params["beta0"] + w * E
     mc, b, p, c = params["mc"], params["b"], params["p"], params["c"]
     tm = t_min(mm, mc)
     if T <= tm:
@@ -174,16 +239,20 @@ def pseudo_prospective(seqs: list[dict], b: float, mc: float = MC, min_train: in
             continue
         key = len(train)
         if key not in cache:
-            cache[key] = fit_generic(train, b, mc)
+            cache[key] = {**fit_generic(train, b, mc), "b_low": fit_b_low(train), "mc_low": MC_LOW, "w_low": LOW_WEIGHT}
         prm = cache[key]
+        prm4 = {k: v for k, v in prm.items() if k != "b_low"}
         for T in starts:
-            al, be = posterior(prm, s["mag"], s["tt"], s["mm"], T)
+            al, be = posterior(prm, s["mag"], s["tt"], s["mm"], T, use_low=not s.get("overload"))
+            al4, be4 = posterior(prm4, s["mag"], s["tt"], s["mm"], T)
+            quiet = int(((s["tt"] >= t_min(s["mag"], mc)) & (s["tt"] <= T) & (s["mm"] >= mc)).sum()) == 0
             for mt in targets:
                 obs = int(((s["tt"] > T) & (s["tt"] <= T + span) & (s["mm"] >= mt)).sum())
                 rows.append({
                     "seq": s["id"], "year": int(s["time"].year), "mag": s["mag"], "T": T, "mt": mt, "obs": obs,
-                    "hit": int(obs > 0),
+                    "hit": int(obs > 0), "quiet": quiet,
                     "p_bayes": prob_at_least_one(al, be, prm, s["mag"], mt, T, T + span),
+                    "p_bayes_m4": prob_at_least_one(al4, be4, prm, s["mag"], mt, T, T + span),
                     "p_generic": prob_at_least_one(prm["alpha0"], prm["beta0"], prm, s["mag"], mt, T, T + span),
                     "p_california": rj_prob(CALIFORNIA, s["mag"], mt, T, T + span),
                     "n_bayes": expected_number(al, be, prm, s["mag"], mt, T, T + span),
@@ -193,12 +262,21 @@ def pseudo_prospective(seqs: list[dict], b: float, mc: float = MC, min_train: in
     if df.empty:
         return out
     clim = {}
+    models = ("p_bayes", "p_bayes_m4", "p_generic", "p_california")
+    out["quiet"] = []
+    for (T, mt), g in df[df["quiet"] == 1].groupby(["T", "mt"]):
+        q = {"T": float(T), "mt": float(mt), "n": int(len(g)), "observed": int(g["hit"].sum())}
+        for model in models:
+            pr = g[model].clip(1e-4, 1 - 1e-4)
+            q[model] = {"expected": float(pr.sum()),
+                        "log_score": float((g["hit"] * np.log(pr) + (1 - g["hit"]) * np.log(1 - pr)).sum())}
+        out["quiet"].append(q)
     for (T, mt), g in df.groupby(["T", "mt"]):
         base = g["hit"].mean()  # climatological frequency (in-sample, a generous reference)
         clim[(T, mt)] = base
         grp = {"T": float(T), "mt": float(mt), "n": int(len(g)), "observed": int(g["hit"].sum()),
                "observed_rate": float(base)}
-        for model in ("p_bayes", "p_generic", "p_california"):
+        for model in models:
             pr = g[model].clip(1e-4, 1 - 1e-4)
             brier = float(((pr - g["hit"]) ** 2).mean())
             brier_ref = float(((base - g["hit"]) ** 2).mean())
@@ -221,17 +299,24 @@ def _reliability(p: np.ndarray, hit: np.ndarray, edges=(0, 0.05, 0.15, 0.35, 0.6
     return res
 
 
+def _recent_big(df: pd.DataFrame) -> list[dict]:
+    d = df[(df["magnitude"] >= OVERLOAD_MAG) & (df["time"] >= df["time"].max() - pd.Timedelta(days=OVERLOAD_DAYS))]
+    d = d[(d.latitude.between(BOX[0] - 3, BOX[1] + 3)) & (d.longitude.between(BOX[2] - 3, BOX[3] + 3))]
+    return [{"t": int(r.time.timestamp() * 1000), "lat": round(float(r.latitude), 3), "lon": round(float(r.longitude), 3),
+             "mag": round(float(r.magnitude), 1)} for r in d.itertuples()]
+
+
 def build_aftershock(df: pd.DataFrame) -> dict:
     seqs = find_sequences(df)
-    pooled = np.concatenate([s["mm"][s["tt"] >= t_min(s["mag"])] for s in seqs])
+    pooled = np.concatenate([s["mm"][(s["tt"] >= t_min(s["mag"])) & (s["mm"] >= MC)] for s in seqs])
     b = b_mle(pooled)
-    params = fit_generic(seqs, b)
-    test = pseudo_prospective(seqs, b)
+    params = {**fit_generic(seqs, b), "b_low": fit_b_low(seqs), "mc_low": MC_LOW, "w_low": LOW_WEIGHT}
+    test = pseudo_prospective(seqs, b, starts=(1.0, 1.625, 7.0))
     # past examples: the pseudo-prospective forecast (made with earlier sequences only) where it exists
     prosp = {(r["seq"], r["T"], r["mt"]): r["p_bayes"] for r in test.get("rows", [])}
     examples = []
     for s in sorted(seqs, key=lambda q: -q["mag"])[:12]:
-        al, be = posterior(params, s["mag"], s["tt"], s["mm"], 1.0)
+        al, be = posterior(params, s["mag"], s["tt"], s["mm"], 1.0, use_low=not s["overload"])
         pp = prosp.get((s["id"], 1.0, 5.0))
         examples.append({
             "prospective": pp is not None,
@@ -246,4 +331,6 @@ def build_aftershock(df: pd.DataFrame) -> dict:
         "n_sequences": len(seqs), "test": {k: v for k, v in test.items() if k != "rows"},
         "test_rows": test.get("rows", []), "examples": examples,
         "radius": "max(20 km, Wells & Coppersmith 1994 rupture length)",
+        # recent M>=6.5 events: the live client skips the M3 counts near them (catalog overload guard)
+        "overload": {"mag": OVERLOAD_MAG, "km": OVERLOAD_KM, "days": OVERLOAD_DAYS, "events": _recent_big(df)},
     }

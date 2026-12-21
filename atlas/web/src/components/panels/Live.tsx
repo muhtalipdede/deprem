@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAtlas } from "@/lib/store";
 import { pct } from "@/lib/forecast";
-import { ageClass, fmtAgo, liveSequences, loadLive, placeText, useLive, type LiveSequence } from "@/lib/live";
+import { afParams, ageClass, fmtAgo, liveSequences, loadLive, placeText, useLive, type LiveSequence } from "@/lib/live";
 import { LIVE_COLORS } from "../scene/Live";
 
 const L = (lang: "tr" | "en", tr: string, en: string) => (lang === "tr" ? tr : en);
@@ -21,7 +21,7 @@ export default function LivePanel() {
   const { open, events, af, status, sources, fetchedAt, sel, set } = useLive();
   const now = useNow();
   useEffect(() => { if (open) loadLive(); }, [open]);
-  const seqs = useMemo(() => liveSequences(events, af?.params ?? null, now), [events, af, now]);
+  const seqs = useMemo(() => liveSequences(events, afParams(af), now), [events, af, now]);
   const recent = useMemo(() => events.filter((e) => e.mag >= 3).slice(0, 10), [events]);
   if (!open) return null;
   return (
@@ -98,8 +98,8 @@ function SeqCard({ s, lang, now }: { s: LiveSequence; lang: "tr" | "en"; now: nu
       </div>
       <p className="mt-1 text-[10.5px] text-muted">{s.generic
         ? L(lang, "Dizi çok yeni: Türkiye genel ortalaması kullanılıyor; artçılar geldikçe güncellenir.", "Sequence too young: the Türkiye average is used; it updates as aftershocks arrive.")
-        : L(lang, `Şimdiye kadar ${s.nObs} adet M≥4 artçı sayıldı (toplam ${s.nAfter} kayıt${s.largestAfter ? `, en büyüğü M${fmtM(s.largestAfter, lang)}` : ""}); olasılık bu diziye göre güncellendi.`,
-          `${s.nObs} M≥4 aftershocks so far (${s.nAfter} records${s.largestAfter ? `, largest M${fmtM(s.largestAfter, lang)}` : ""}); probabilities updated for this sequence.`)}
+        : L(lang, `Şimdiye kadar ${s.nObs} adet M≥4${s.nSmall ? ` ve M≥3 ile birlikte ${s.nSmall}` : ""} artçı sayıldı (toplam ${s.nAfter} kayıt${s.largestAfter ? `, en büyüğü M${fmtM(s.largestAfter, lang)}` : ""}); olasılık bu diziye göre güncellendi.`,
+          `${s.nObs} M≥4${s.nSmall ? ` (${s.nSmall} counting M≥3)` : ""} aftershocks so far (${s.nAfter} records${s.largestAfter ? `, largest M${fmtM(s.largestAfter, lang)}` : ""}); probabilities updated for this sequence.`)}
         {" "}{L(lang, `Alan: ${Math.round(s.radiusKm)} km yarıçap.`, `Zone: ${Math.round(s.radiusKm)} km radius.`)}</p>
     </div>
   );
@@ -131,6 +131,10 @@ function ModelNotes({ af, lang }: { af: any; lang: "tr" | "en" }) {
       <p className="mt-1 text-[10.5px] text-muted">{L(lang,
         "Beklenen: en az bir deprem olması beklenen dizi sayısı (olasılıkların toplamı). BSS > 0: diziye bakmadan verilen ortalama sıklıktan daha iyi.",
         "Expected: number of sequences expected to have at least one event (sum of probabilities). BSS > 0: better than the plain average frequency.")}</p>
+      {p.b_low != null && (() => { const q = af.test.quiet?.find((x: any) => x.T === 1.625 && x.mt === 5); return (
+        <p className="mt-1.5 text-[11px] text-ink/80" data-testid="live-small">{L(lang,
+          `Güncelleme M≥3 artçıları da sayar (yarım ağırlıkla). Böylece M≥4 gelmeyen ama küçük artçısı süren bir dizi, olasılığı hemen dibe çekmez. Büyük depremlerden (M≥6,5) sonraki bir yıl ve 300 km içinde katalog küçük depremleri kaçırdığı için orada yalnızca M≥4 sayılır.${q ? ` İlk 39 saatte M≥4 görmeyen ${q.n} geçmiş dizide sonraki 7 günde ${q.observed} kez M≥5 oldu; yeni model ${q.p_bayes.expected.toFixed(1)}, eski model ${q.p_bayes_m4.expected.toFixed(1)} bekliyordu.` : ""}`,
+          `The update also counts M≥3 aftershocks (at half weight), so a sequence with no M≥4 but ongoing small aftershocks is not pushed straight to the floor. Within a year and 300 km of an M≥6.5 the catalog misses small events, so there only M≥4 is counted.${q ? ` Of ${q.n} past sequences with no M≥4 in the first 39 hours, ${q.observed} had an M≥5 in the next 7 days; the new model expected ${q.p_bayes.expected.toFixed(1)}, the old one ${q.p_bayes_m4.expected.toFixed(1)}.` : ""}`)}</p>); })()}
       <h4 className="mt-2 text-[10.5px] text-muted">{L(lang, "Büyük depremlerde 1. günden sonraki 7 gün, M≥5", "Large past events: 7 days after day 1, M≥5")}</h4>
       <table className="num mt-0.5 w-full text-[10.5px]" data-testid="live-examples">
         <tbody>

@@ -11,10 +11,20 @@ export interface LiveEvent {
   place: string; src: "usgs" | "emsc"; x: number; y: number;
 }
 
-export interface AfParams { b: number; p: number; c: number; alpha0: number; beta0: number; mc: number }
+export interface AfParams {
+  b: number; p: number; c: number; alpha0: number; beta0: number; mc: number;
+  // small-aftershock update (absent in older aftershock.json): M>=mc_low counts, N(>=3)/N(>=4) = 10^b_low, weight w_low
+  b_low?: number | null; mc_low?: number; w_low?: number;
+  // catalog-overload guard: near recent M>=mag events only M>=mc is counted
+  overload?: { mag: number; km: number; days: number; events: { t: number; lat: number; lon: number; mag: number }[] };
+}
+
+/** Model parameters from aftershock.json, with the overload guard's event list attached. */
+export const afParams = (af: any): AfParams | null => (af?.params ? { ...af.params, overload: af.overload } : null);
 
 export interface LiveSequence {
   main: LiveEvent; ageDays: number; radiusKm: number; nObs: number; nAfter: number; largestAfter: number;
+  nSmall: number; // M>=3 aftershocks counted in the update (0 when only M>=4 is used)
   generic: boolean; // true while the sequence is too young to update the productivity
   probs: { mt: number; p: number; n: number }[]; // next 7 days
 }
@@ -119,8 +129,45 @@ export function omoriInt(t1: number, t2: number, p: number, c: number) {
   return (Math.pow(t2 + c, 1 - p) - Math.pow(t1 + c, 1 - p)) / (1 - p);
 }
 
-/** Gamma posterior of the productivity after observing aftershocks M>=mc up to T days. */
-export function posterior(pr: AfParams, mm: number, tt: number[], mags: number[], T: number): [number, number, number] {
+const T_FLOOR = 0.01;
+/** Time-dependent completeness after a mainshock (Helmstetter et al. 2006), not below `base`. */
+export const mcT = (mm: number, t: number, base: number) => Math.max(base, mm - 4.5 - 0.75 * Math.log10(Math.max(t, 1e-6)));
+
+/** Expected count of M>=Mc(t) events over [T_FLOOR, T] per unit M>=4 productivity (trapezoid on a log grid). */
+export function lowExposure(pr: AfParams, mm: number, T: number) {
+  if (T <= T_FLOOR) return 0;
+  const N = 400, base = pr.mc_low ?? 3, l0 = Math.log(T_FLOOR), l1 = Math.log(T);
+  let s = 0, prevT = 0, prevY = 0;
+  for (let i = 0; i < N; i++) {
+    const t = Math.exp(l0 + ((l1 - l0) * i) / (N - 1)), m = mcT(mm, t, base);
+    const ratio = m < pr.mc ? Math.pow(10, (pr.b_low as number) * (pr.mc - m)) : Math.pow(10, -pr.b * (m - pr.mc));
+    const y = Math.pow(10, pr.b * (mm - pr.mc)) * ratio * Math.pow(t + pr.c, -pr.p);
+    if (i) s += ((y + prevY) * (t - prevT)) / 2;
+    prevT = t; prevY = y;
+  }
+  return s;
+}
+
+/** Recent M>=6.5 nearby (or the mainshock itself): the catalog misses many M3s, so count only M>=4. */
+export function overloaded(pr: AfParams, m: { t: number; mag: number; x: number; y: number }, extra: LiveEvent[] = []) {
+  const o = pr.overload;
+  if (!o) return m.mag >= 6.5;
+  if (m.mag >= o.mag) return true;
+  const near = (e: { t: number; mag: number; x: number; y: number }) =>
+    e.mag >= o.mag && e.t < m.t && e.t >= m.t - o.days * DAY && Math.hypot(e.x - m.x, e.y - m.y) <= o.km;
+  return o.events.some((e) => { const [x, y] = toXY(e.lon, e.lat); return near({ ...e, x, y }); }) || extra.some(near);
+}
+
+/** Gamma posterior of the productivity after observing the sequence up to T days. With b_low the update
+ *  counts M>=3 aftershocks (time-dependent completeness) at weight w_low; otherwise M>=mc after t_min.
+ *  Returns [alpha, beta, counted events]. */
+export function posterior(pr: AfParams, mm: number, tt: number[], mags: number[], T: number, useLow = true): [number, number, number] {
+  if (useLow && pr.b_low != null) {
+    const base = pr.mc_low ?? 3, w = pr.w_low ?? 0.5;
+    let n = 0;
+    for (let i = 0; i < tt.length; i++) if (tt[i] >= T_FLOOR && tt[i] <= T && mags[i] >= mcT(mm, tt[i], base) - 1e-9) n++;
+    return [pr.alpha0 + w * n, pr.beta0 + w * lowExposure(pr, mm, T), n];
+  }
   const tm = tMin(mm, pr.mc);
   if (T <= tm) return [pr.alpha0, pr.beta0, 0];
   let n = 0;
@@ -149,11 +196,15 @@ export function liveSequences(events: LiveEvent[], pr: AfParams | null, now = Da
     const after = asc.filter((e) => e.t > m.t && e.id !== m.id && Math.hypot(e.x - m.x, e.y - m.y) <= R);
     const tt = after.map((e) => (e.t - m.t) / DAY), mags = after.map((e) => e.mag);
     const T = Math.max(1e-3, (now - m.t) / DAY);
-    const [al, be, nObs] = posterior(pr, m.mag, tt, mags, T);
+    const useLow = !overloaded(pr, m, asc);
+    const [al, be] = posterior(pr, m.mag, tt, mags, T, useLow);
+    const tm = tMin(m.mag, pr.mc);
+    const nObs = after.filter((e, i) => tt[i] >= tm && tt[i] <= T && e.mag >= pr.mc).length;
+    const nSmall = useLow && pr.b_low != null ? posterior(pr, m.mag, tt, mags, T, true)[2] : 0;
     const targets = [4, 5, 6].filter((mt) => mt <= Math.max(5, m.mag));
     out.push({
-      main: m, ageDays: T, radiusKm: R, nObs, nAfter: after.length, largestAfter: mags.length ? Math.max(...mags) : 0,
-      generic: T <= tMin(m.mag, pr.mc),
+      main: m, ageDays: T, radiusKm: R, nObs, nSmall, nAfter: after.length, largestAfter: mags.length ? Math.max(...mags) : 0,
+      generic: nSmall === 0 && T <= tm,
       probs: targets.map((mt) => ({ mt, ...probAtLeastOne(al, be, pr, m.mag, mt, T, T + horizon) })),
     });
   }
