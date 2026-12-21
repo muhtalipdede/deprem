@@ -4,7 +4,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { ageClass, liveSequences, useLive, type LiveEvent } from "@/lib/live";
+import { afParams, ageClass, liveSequences, useLive, type LiveEvent } from "@/lib/live";
 import type { LabelItem } from "./Labels";
 import { useAtlas } from "@/lib/store";
 
@@ -20,7 +20,7 @@ export default function LiveLayer({ zones }: { zones: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const shown = useMemo(() => events.filter((e) => now - e.t < 30 * 86400e3), [events, now]);
   const pulsing = useMemo(() => shown.filter((e) => now - e.t < 86400e3 || (e.mag >= 4 && now - e.t < 7 * 86400e3)), [shown, now]);
-  const seqs = useMemo(() => (zones ? liveSequences(events, af?.params ?? null, now) : []), [zones, events, af, now]);
+  const seqs = useMemo(() => (zones ? liveSequences(events, afParams(af), now) : []), [zones, events, af, now]);
 
   useEffect(() => {
     const m = mesh.current;
@@ -96,7 +96,7 @@ function Zone({ x, y, r }: { x: number; y: number; r: number }) {
 
 export function liveLabelItems(events: LiveEvent[], af: any, now: number, zones: boolean, lang: "tr" | "en"): LabelItem[] {
   if (!zones || !events.length) return [];
-  const seqs = liveSequences(events, af?.params ?? null, now);
+  const seqs = liveSequences(events, afParams(af), now);
   return seqs.map((s, i) => {
     const p5 = s.probs.find((q) => q.mt === 5);
     const pct = p5 ? `${(p5.p * 100).toFixed(p5.p < 0.1 ? 1 : 0)}` : "";
